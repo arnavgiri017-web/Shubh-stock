@@ -3,8 +3,7 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-
-from data_provider import load_stock_data, resolve_symbol, get_company_logo
+from data_provider_updated import load_stock_data, resolve_symbol, get_company_logo
 from analysis import add_indicators, calculate_risk, build_technical_summary
 
 
