@@ -5,6 +5,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from data_provider_updated import load_stock_data, resolve_symbol, get_company_logo
 from analysis import add_indicators, calculate_risk, build_technical_summary
+from tomorrow_analysis import render_tomorrow_prep
 
 
 # ---------------------------------------------------------
@@ -122,6 +123,7 @@ with st.sidebar:
             "Chart Playground",
             "AI Technical Analyst",
             "Risk Studio",
+            "Tomorrow's Market Prep",
             "Paper Trading",
             "Data & Setup",
         ],
@@ -608,6 +610,8 @@ elif page == "AI Technical Analyst":
     render_chart_playground(df.tail(min(len(df), 750)), key_prefix="analyst")
 elif page == "Risk Studio":
     render_risk()
+elif page == "Tomorrow's Market Prep":
+    render_tomorrow_prep(df, symbol, currency=currency, market=market, data_source=data_source)
 elif page == "Paper Trading":
     render_paper()
 elif page == "Data & Setup":
