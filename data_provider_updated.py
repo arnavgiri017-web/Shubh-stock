@@ -149,12 +149,27 @@ def load_stock_data(
                 "The provider response did not include all required OHLCV columns.",
             )
 
-        data = data[required].dropna(subset=["Open", "High", "Low", "Close"]).copy()
-        data.index = (
-            pd.to_datetime(data.index).tz_localize(None)
-            if getattr(data.index, "tz", None) is not None
-            else pd.to_datetime(data.index)
+        data = data[required].copy()
+        for column in required:
+            data[column] = pd.to_numeric(data[column], errors="coerce")
+        data = data.replace([np.inf, -np.inf], np.nan)
+        data = data.dropna(subset=["Open", "High", "Low", "Close"])
+        data = data[(data[["Open", "High", "Low", "Close"]] > 0).all(axis=1)]
+        data.index = pd.to_datetime(data.index)
+        if getattr(data.index, "tz", None) is not None:
+            data.index = data.index.tz_localize(None)
+        data = data[~data.index.duplicated(keep="last")].sort_index()
+
+        # Reject malformed candles instead of plotting impossible OHLC ranges.
+        valid_ohlc = (
+            (data["High"] >= data[["Open", "Close", "Low"]].max(axis=1))
+            & (data["Low"] <= data[["Open", "Close", "High"]].min(axis=1))
         )
+        data = data.loc[valid_ohlc]
+        if data.empty:
+            return pd.DataFrame(), "Yahoo Finance", "The provider returned no valid OHLC price bars."
+
+        data["Volume"] = data["Volume"].fillna(0).clip(lower=0)
 
         note = (
             "Historical data is provider-sourced and may be delayed, incomplete, "
