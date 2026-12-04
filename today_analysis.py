@@ -42,7 +42,18 @@ def load_intraday_data(symbol: str, period: str = "1d", interval: str = "5m"):
         if not required.issubset(data.columns):
             return pd.DataFrame(), "The data provider returned an unexpected data format."
         data = data.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-        data = data[data["Close"] > 0]
+        for column in ["Open", "High", "Low", "Close", "Volume"]:
+            data[column] = pd.to_numeric(data[column], errors="coerce")
+        data = data.replace([np.inf, -np.inf], np.nan).dropna(subset=["Open", "High", "Low", "Close"])
+        data = data[(data[["Open", "High", "Low", "Close"]] > 0).all(axis=1)]
+        time_col = "Datetime" if "Datetime" in data.columns else "Date" if "Date" in data.columns else None
+        if time_col:
+            data[time_col] = pd.to_datetime(data[time_col], errors="coerce")
+            data = data.dropna(subset=[time_col]).sort_values(time_col)
+            data = data.drop_duplicates(subset=[time_col], keep="last")
+        data["Volume"] = data["Volume"].fillna(0).clip(lower=0)
+        if data.empty:
+            return pd.DataFrame(), "The provider returned no valid intraday OHLC candles."
         return data, "Showing the latest intraday candles currently available from Yahoo Finance. Data may be delayed."
     except Exception as exc:
         return pd.DataFrame(), f"Could not load intraday data: {exc}"
@@ -63,12 +74,21 @@ def calculate_intraday_indicators(data: pd.DataFrame) -> pd.DataFrame:
     gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
     rs = gain / loss.replace(0, np.nan)
-    df["RSI 14"] = 100 - (100 / (1 + rs))
-    df["RSI 14"] = df["RSI 14"].fillna(50)
+    rsi = 100 - (100 / (1 + rs))
+    rsi = rsi.mask((loss == 0) & (gain > 0), 100)
+    rsi = rsi.mask((gain == 0) & (loss > 0), 0)
+    rsi = rsi.mask((gain == 0) & (loss == 0), 50)
+    df["RSI 14"] = rsi.clip(0, 100)
 
     typical = (high + low + close) / 3
-    cumulative_volume = volume.cumsum()
-    cumulative_value = (typical * volume).cumsum()
+    time_col = "Datetime" if "Datetime" in df.columns else "Date" if "Date" in df.columns else None
+    if time_col:
+        session = pd.to_datetime(df[time_col], errors="coerce").dt.date
+        cumulative_volume = volume.groupby(session).cumsum()
+        cumulative_value = (typical * volume).groupby(session).cumsum()
+    else:
+        cumulative_volume = volume.cumsum()
+        cumulative_value = (typical * volume).cumsum()
     df["VWAP"] = cumulative_value / cumulative_volume.replace(0, np.nan)
     df["VWAP"] = df["VWAP"].fillna(close)
 
