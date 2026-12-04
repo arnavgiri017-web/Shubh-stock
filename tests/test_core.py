@@ -1,12 +1,11 @@
 """Core regression tests for Shubh Stocks."""
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from analysis import add_indicators, calculate_risk, build_technical_summary
-from unittest.mock import patch
-
 from data_provider_updated import resolve_symbol
 from paper_trading import (
     STARTING_CASH,
