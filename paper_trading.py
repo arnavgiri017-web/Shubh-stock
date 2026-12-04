@@ -49,7 +49,7 @@ def account_snapshot(state, currency_code: str) -> dict:
     held = {
         ticker: dict(position)
         for ticker, position in state["positions"].items()
-        if currency_for_symbol(ticker) == code and int(position.get("qty", 0)) > 0
+        if position.get("currency", currency_for_symbol(ticker)) == code and int(position.get("qty", 0)) > 0
     }
     market_value = sum(int(p["qty"]) * float(p.get("last_price", p["avg_price"])) for p in held.values())
     unrealized = sum(
@@ -96,7 +96,7 @@ def execute_paper_order(state, symbol: str, side: str, quantity: int, price: flo
         old_qty = int(current.get("qty", 0))
         new_qty = old_qty + qty
         old_cost = old_qty * float(current.get("avg_price", 0.0))
-        current.update({"qty": new_qty, "avg_price": (old_cost + value) / new_qty, "last_price": execution_price})
+        current.update({"qty": new_qty, "avg_price": (old_cost + value) / new_qty, "last_price": execution_price, "currency": code})
         balances[code] = float(balances[code]) - value
         realised = 0.0
     else:
@@ -107,7 +107,7 @@ def execute_paper_order(state, symbol: str, side: str, quantity: int, price: flo
         remaining = held_qty - qty
         balances[code] = float(balances[code]) + value
         if remaining:
-            current.update({"qty": remaining, "last_price": execution_price})
+            current.update({"qty": remaining, "last_price": execution_price, "currency": code})
         else:
             positions.pop(ticker, None)
 
