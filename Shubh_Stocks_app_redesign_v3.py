@@ -160,7 +160,9 @@ with st.sidebar:
 
 
 if refresh:
+    cached_resolve.clear()
     cached_load.clear()
+    cached_company_logo.clear()
 
 requested_name = symbol
 symbol = cached_resolve(requested_name, market)
@@ -227,6 +229,9 @@ if data_source == "demo":
     st.warning("DEMO DATA MODE — prices are synthetic and must not be used for investment decisions.")
 elif data_note:
     st.caption(data_note)
+
+if requested_name and symbol and requested_name.strip().upper().replace(" ", "") != symbol:
+    st.caption(f"Company lookup matched “{requested_name}” to {symbol}.")
 
 name_col, price_col = st.columns([1.3, 3])
 with name_col:
