@@ -7,6 +7,7 @@ from data_provider_updated import load_stock_data, resolve_symbol, get_company_l
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
+from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts
 
 
 # ---------------------------------------------------------
@@ -80,12 +81,7 @@ st.markdown(
 # ---------------------------------------------------------
 # SESSION STATE
 # ---------------------------------------------------------
-if "cash" not in st.session_state:
-    st.session_state.cash = 1_000_000.0
-if "positions" not in st.session_state:
-    st.session_state.positions = {}
-if "trades" not in st.session_state:
-    st.session_state.trades = []
+ensure_paper_state(st.session_state)
 if "workspace" not in st.session_state:
     st.session_state.workspace = "Chart Playground"
 
@@ -508,117 +504,76 @@ def render_risk():
 
 def render_paper():
     st.subheader("Paper trading desk")
-    st.caption("Practice with virtual funds only. No real orders are sent to a broker.")
-
-    positions = st.session_state.positions
-    total_unrealized = sum(
-        pos["qty"] * (pos.get("last_price", pos["avg_price"]) - pos["avg_price"])
-        for pos in positions.values()
-    )
-    total_market_value = sum(
-        pos["qty"] * pos.get("last_price", pos["avg_price"])
-        for pos in positions.values()
-    )
-    portfolio_value = st.session_state.cash + total_market_value
+    st.caption("Practice with virtual funds only. INR and USD accounts are separate; no broker orders are sent.")
+    account_code = "INR" if currency == "₹" else "USD"
+    snapshot = account_snapshot(st.session_state, account_code)
 
     a, b, c, d = st.columns(4)
-    a.metric("Virtual cash", money(st.session_state.cash, currency))
-    b.metric("Positions", len(positions))
-    c.metric("Unrealized P/L", money(total_unrealized, currency))
-    d.metric("Portfolio value", money(portfolio_value, currency))
+    a.metric(f"Virtual cash ({account_code})", money(snapshot["cash"], currency))
+    b.metric("Open positions", snapshot["position_count"])
+    c.metric("Unrealized P/L", money(snapshot["unrealized_pnl"], currency))
+    d.metric("Portfolio value", money(snapshot["portfolio_value"], currency))
+
+    with st.expander("Both virtual account balances"):
+        inr = account_snapshot(st.session_state, "INR")
+        usd = account_snapshot(st.session_state, "USD")
+        x, y = st.columns(2)
+        x.metric("India account cash", f"₹{inr['cash']:,.2f}")
+        y.metric("US account cash", f"${usd['cash']:,.2f}")
+        st.caption("The accounts never convert or borrow cash from each other.")
 
     st.markdown("#### Simulated order")
     order_col, detail_col = st.columns([1, 1.3])
     with order_col:
-        side = st.radio("Order side", ["Buy", "Sell"], horizontal=True)
-        qty = st.number_input("Quantity", min_value=1, max_value=1_000_000, value=1, step=1)
+        side = st.radio("Order side", ["Buy", "Sell"], horizontal=True, key="paper_order_side")
+        qty = st.number_input("Quantity", min_value=1, max_value=1_000_000, value=1, step=1, key="paper_order_qty")
         execution_price = float(latest["Close"])
-        st.write(f"Indicative price: **{money(execution_price, currency)}**")
-        order_total = qty * execution_price
+        st.write(f"Reference price: **{money(execution_price, currency)}**")
+        order_total = int(qty) * execution_price
         st.caption(f"Estimated order value: {money(order_total, currency)}")
+        st.caption(f"Order will use the {account_code} virtual account.")
         submit = st.button(f"Simulate {side.lower()} order", type="primary", use_container_width=True)
-
     with detail_col:
-        st.info(
-            "Paper trades are recorded in this browser session. The displayed price is the latest "
-            "loaded close, not a live execution quote."
-        )
+        st.info("The reference price is the latest loaded close, not a live execution quote. Trades remain in this Streamlit session and may reset when the session ends.")
+        st.caption("Brokerage, taxes, slippage and market impact are not simulated.")
 
     if submit:
-        current = st.session_state.positions.get(
-            symbol, {"qty": 0, "avg_price": 0.0, "last_price": execution_price}
-        )
-        if side == "Buy":
-            if order_total > st.session_state.cash:
-                st.error("Not enough virtual cash for this order.")
-            else:
-                new_qty = current["qty"] + int(qty)
-                current["avg_price"] = (
-                    current["qty"] * current["avg_price"] + order_total
-                ) / new_qty
-                current["qty"] = new_qty
-                current["last_price"] = execution_price
-                st.session_state.cash -= order_total
-                st.session_state.positions[symbol] = current
-                st.session_state.trades.append({
-                    "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Symbol": symbol, "Side": "BUY", "Qty": int(qty), "Price": execution_price,
-                    "Value": order_total,
-                })
-                st.success("Simulated buy recorded.")
-                st.rerun()
+        ok, message = execute_paper_order(st.session_state, symbol, side, int(qty), execution_price, account_code)
+        if ok:
+            st.success(message)
+            st.rerun()
         else:
-            if int(qty) > current["qty"]:
-                st.error("You cannot sell more shares than you hold.")
-            else:
-                current["qty"] -= int(qty)
-                current["last_price"] = execution_price
-                st.session_state.cash += order_total
-                if current["qty"] == 0:
-                    st.session_state.positions.pop(symbol, None)
-                else:
-                    st.session_state.positions[symbol] = current
-                st.session_state.trades.append({
-                    "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Symbol": symbol, "Side": "SELL", "Qty": int(qty), "Price": execution_price,
-                    "Value": order_total,
-                })
-                st.success("Simulated sell recorded.")
-                st.rerun()
+            st.error(message)
 
-    if positions:
+    snapshot = account_snapshot(st.session_state, account_code)
+    if snapshot["positions"]:
         st.markdown("#### Open positions")
-        position_rows = []
-        for held_symbol, pos in positions.items():
-            last_price = pos.get("last_price", pos["avg_price"])
-            position_rows.append({
-                "Symbol": held_symbol,
-                "Quantity": pos["qty"],
-                "Average price": pos["avg_price"],
-                "Last price": last_price,
-                "Market value": pos["qty"] * last_price,
-                "Unrealized P/L": (last_price - pos["avg_price"]) * pos["qty"],
+        rows = []
+        for held_symbol, pos in snapshot["positions"].items():
+            last_price = float(pos.get("last_price", pos["avg_price"]))
+            avg_price = float(pos["avg_price"])
+            rows.append({
+                "Symbol": held_symbol, "Currency": account_code, "Quantity": int(pos["qty"]),
+                "Average price": avg_price, "Last price": last_price,
+                "Market value": int(pos["qty"]) * last_price,
+                "Unrealized P/L": (last_price - avg_price) * int(pos["qty"]),
             })
-        st.dataframe(pd.DataFrame(position_rows), hide_index=True, use_container_width=True)
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+    else:
+        st.info(f"No open positions in the {account_code} paper account yet.")
 
-    if st.session_state.trades:
+    trades = [t for t in st.session_state.trades if t.get("Currency") == account_code]
+    if trades:
         st.markdown("#### Trade history")
-        st.dataframe(
-            pd.DataFrame(st.session_state.trades[::-1]),
-            hide_index=True,
-            use_container_width=True,
-        )
+        st.dataframe(pd.DataFrame(trades[::-1]), hide_index=True, use_container_width=True)
 
-    with st.expander("Reset paper account"):
-        st.warning("This clears all virtual cash, positions and trade history for this session.")
-        if st.button("Confirm reset paper account"):
-            st.session_state.cash = 1_000_000.0
-            st.session_state.positions = {}
-            st.session_state.trades = []
+    with st.expander("Reset both paper accounts"):
+        st.warning("This clears both virtual balances, all open positions and the complete trade history.")
+        if st.button("Confirm reset both accounts", key="confirm_reset_paper"):
+            reset_paper_accounts(st.session_state)
             st.rerun()
 
 
-# ---------------------------------------------------------
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
 if page == "Chart Playground":
