@@ -102,64 +102,119 @@ def _levels(x, price):
     return support, resistance
 
 
-def _forecast_from_history(history):
-    """One-step forecast using only history supplied; no future rows are read."""
+def _forecast_from_history(history, model="adaptive"):
+    """One-step estimate using history only; model is selected from prior validation."""
     close = history["Close"].astype(float)
     last = float(close.iloc[-1])
     returns = close.pct_change().dropna()
     if len(returns) < 20:
         return None
-    recent_mean = float(returns.tail(20).mean())
-    recent_momentum = float(close.pct_change(5).iloc[-1]) if len(close) >= 6 else 0.0
+
+    mean5 = float(returns.tail(5).mean())
+    mean20 = float(returns.tail(20).mean())
+    mean60 = float(returns.tail(60).mean())
     sma20 = float(close.rolling(20).mean().iloc[-1])
     sma50 = float(close.rolling(50).mean().iloc[-1]) if len(close) >= 50 else sma20
-    trend_component = np.clip((last / sma20 - 1), -0.04, 0.04) if sma20 else 0.0
-    momentum_component = np.clip(recent_momentum / 5.0, -0.01, 0.01)
-    drift = 0.25 * recent_mean + 0.20 * trend_component + 0.15 * momentum_component
-    # Shrink the noisy historical drift so the estimate stays conservative.
-    drift = float(np.clip(drift, -0.025, 0.025))
+    trend = float(np.clip(last / sma20 - 1, -0.04, 0.04)) if sma20 else 0.0
+    momentum = float(np.clip(close.pct_change(5).iloc[-1] / 5.0, -0.01, 0.01))
+
+    # Small, deliberately conservative candidate set. "flat" is the no-change baseline.
+    drifts = {
+        "flat": 0.0,
+        "mean_5": float(np.clip(0.35 * mean5, -0.02, 0.02)),
+        "mean_20": float(np.clip(0.35 * mean20, -0.02, 0.02)),
+        "trend_momentum": float(np.clip(0.20 * mean20 + 0.20 * trend + 0.10 * momentum, -0.02, 0.02)),
+        "multi_horizon": float(np.clip(0.15 * mean5 + 0.20 * mean20 + 0.10 * mean60 + 0.10 * trend, -0.02, 0.02)),
+    }
+    drift = drifts.get(model, drifts["flat"])
     predicted = last * (1 + drift)
+
     tr = pd.concat([history["High"] - history["Low"],
                     (history["High"] - close.shift()).abs(),
                     (history["Low"] - close.shift()).abs()], axis=1).max(axis=1)
     atr = float(tr.ewm(alpha=1/14, adjust=False, min_periods=14).mean().iloc[-1])
     daily_sigma = float(returns.tail(20).std(ddof=1))
-    # Blend ATR and realised daily volatility; floor avoids false precision in very quiet data.
-    half_width = max(0.80 * atr, last * daily_sigma * 0.80, last * 0.003) if np.isfinite(atr) and np.isfinite(daily_sigma) else last * 0.015
+    if not np.isfinite(atr):
+        atr = last * 0.015
+    if not np.isfinite(daily_sigma):
+        daily_sigma = 0.015
+    # A descriptive volatility envelope, not a confidence interval or guaranteed range.
+    half_width = max(1.00 * atr, last * daily_sigma * 1.00, last * 0.003)
     return {"predicted": predicted, "low": max(0.01, predicted-half_width),
             "high": predicted+half_width, "drift_pct": drift*100,
             "atr": atr, "sigma_pct": daily_sigma*100,
-            "sma20": sma20, "sma50": sma50}
+            "sma20": sma20, "sma50": sma50, "model": model}
 
+
+def _select_model(history, validation_window=60):
+    """Choose among a few simple candidates using only prior walk-forward errors."""
+    candidates = ("flat", "mean_5", "mean_20", "trend_momentum", "multi_horizon")
+    start = max(60, len(history) - validation_window)
+    errors = {name: [] for name in candidates}
+    for i in range(start, len(history)):
+        prior = history.iloc[:i]
+        actual = float(history["Close"].iloc[i])
+        for name in candidates:
+            fc = _forecast_from_history(prior, name)
+            if fc is not None and actual > 0:
+                errors[name].append(abs(fc["predicted"] / actual - 1) * 100)
+    # Avoid selecting a model from a tiny sample. Flat is a conservative fallback.
+    eligible = {name: float(np.mean(values)) for name, values in errors.items() if len(values) >= 20}
+    if not eligible:
+        return "flat"
+    return min(eligible, key=eligible.get)
+
+
+def _adaptive_forecast(history):
+    chosen = _select_model(history)
+    forecast = _forecast_from_history(history, chosen)
+    if forecast is not None:
+        forecast["validation_model"] = chosen
+    return forecast
 
 def _backtest(x, max_samples=120):
-    """Rolling one-day-ahead test. Each forecast sees only earlier rows."""
-    start = max(60, len(x) - max_samples - 1)
+    """Walk-forward test; model selection and forecasts use only earlier rows."""
+    start = max(80, len(x) - max_samples)
     actuals, preds, actual_dirs, pred_dirs = [], [], [], []
+    baseline_preds, lows, highs, actual_lows, actual_highs, models = [], [], [], [], [], []
     for i in range(start, len(x)):
         hist = x.iloc[:i]
-        fc = _forecast_from_history(hist)
+        fc = _adaptive_forecast(hist)
         if fc is None:
             continue
         prev_close = float(hist["Close"].iloc[-1])
         actual = float(x["Close"].iloc[i])
-        predicted = float(fc["predicted"])
+        actual_low = float(x["Low"].iloc[i])
+        actual_high = float(x["High"].iloc[i])
         actuals.append(actual)
-        preds.append(predicted)
+        preds.append(float(fc["predicted"]))
+        baseline_preds.append(prev_close)
+        lows.append(float(fc["low"]))
+        highs.append(float(fc["high"]))
+        actual_lows.append(actual_low)
+        actual_highs.append(actual_high)
+        models.append(fc.get("model", "flat"))
         actual_dirs.append(np.sign(actual / prev_close - 1))
-        pred_dirs.append(np.sign(predicted / prev_close - 1))
+        pred_dirs.append(np.sign(fc["predicted"] / prev_close - 1))
     if not actuals:
         return {"n": 0}
     actuals, preds = np.asarray(actuals), np.asarray(preds)
+    baseline_preds = np.asarray(baseline_preds)
     errors = np.abs(preds / actuals - 1) * 100
-    # Direction accuracy excludes unchanged sessions to avoid arbitrary zero labels.
+    baseline_errors = np.abs(baseline_preds / actuals - 1) * 100
     ad, pdirection = np.asarray(actual_dirs), np.asarray(pred_dirs)
     mask = ad != 0
     directional = float(np.mean(ad[mask] == pdirection[mask]) * 100) if mask.any() else np.nan
+    baseline_direction = float(np.mean(ad[mask] == 0) * 100) if mask.any() else np.nan
+    range_coverage = float(np.mean((np.asarray(actual_lows) >= np.asarray(lows)) &
+                                   (np.asarray(actual_highs) <= np.asarray(highs))) * 100)
     return {"n": len(actuals), "mae_pct": float(np.mean(errors)),
             "median_error_pct": float(np.median(errors)),
-            "directional_accuracy": directional}
-
+            "baseline_mae_pct": float(np.mean(baseline_errors)),
+            "directional_accuracy": directional,
+            "baseline_directional_accuracy": baseline_direction,
+            "range_coverage_pct": range_coverage,
+            "selected_models": sorted(set(models))}
 
 def analyse_next_session(data, symbol, market=None, data_source="Yahoo Finance"):
     if str(data_source).lower() == "demo":
@@ -172,7 +227,7 @@ def analyse_next_session(data, symbol, market=None, data_source="Yahoo Finance")
     x = _features(x)
     r = x.iloc[-1]
     close = float(r["Close"])
-    forecast = _forecast_from_history(x)
+    forecast = _adaptive_forecast(x)
     if forecast is None:
         return {"ok": False, "message": "Not enough clean daily returns to estimate a range."}
     support, resistance = _levels(x, close)
@@ -220,6 +275,7 @@ def analyse_next_session(data, symbol, market=None, data_source="Yahoo Finance")
             "vol20": forecast["sigma_pct"]*np.sqrt(252), "daily_vol": forecast["sigma_pct"],
             "relvol": relvol, "trend": trend, "score": score, "evidence": evidence,
             "estimate": forecast["predicted"], "range_low": forecast["low"],
+            "forecast_model": forecast.get("validation_model", "flat"),
             "range_high": forecast["high"], "estimated_change": forecast["drift_pct"],
             "backtest": backtest, "candle_note": candle_note, "warnings": warnings}
 
@@ -273,16 +329,22 @@ def render_tomorrow_prep(data, symbol, currency="₹", market=None, data_source=
     if bt.get("n", 0):
         b1, b2, b3 = st.columns(3)
         b1.metric("Test sessions", str(bt['n']))
-        b2.metric("Average absolute price error", f"{bt['mae_pct']:.2f}%")
+        b2.metric("Adaptive model error", f"{bt['mae_pct']:.2f}%")
         b3.metric("Directional accuracy", f"{bt['directional_accuracy']:.1f}%" if np.isfinite(bt['directional_accuracy']) else "N/A")
-        st.caption("Rolling historical test: each estimate uses only earlier sessions. Results are historical, sample-dependent and not a guarantee of future accuracy.")
+        b4, b5, b6 = st.columns(3)
+        b4.metric("No-change baseline error", f"{bt['baseline_mae_pct']:.2f}%")
+        b5.metric("Estimated-range coverage", f"{bt['range_coverage_pct']:.1f}%")
+        b6.metric("Model selected today", a["forecast_model"].replace("_", " ").title())
+        if bt["mae_pct"] > bt["baseline_mae_pct"]:
+            st.warning("The adaptive estimate underperformed the simple no-change baseline in this test window.")
+        st.caption("Walk-forward historical test: each forecast and model selection uses only earlier sessions. Range coverage means the full next-session high-low candle fell inside the estimated envelope. These are historical diagnostics, not future guarantees.")
     else:
         st.info("Not enough history to calculate a meaningful rolling test yet.")
 
     st.markdown("### Final analyst conclusion")
     st.write(f"Using the last completed close of {currency}{a['close']:,.2f}, the model's central estimate is {currency}{a['estimate']:,.2f}, with a broad historical range reference of {currency}{a['range_low']:,.2f}–{currency}{a['range_high']:,.2f}. The technical picture is {a['trend'].lower()}. Treat this as an uncertain scenario estimate, not a promise about tomorrow's price.")
     with st.expander("Method, risk notes & limitations"):
-        st.write("The central estimate shrinks recent average return, short-term momentum and moving-average trend toward zero. The range blends ATR and recent realised volatility. The report also checks SMA 20/50/200, RSI 14, MACD, relative volume and recent swing levels.")
-        st.write("The historical test is a simple rolling one-session backtest of the same estimator. It is not proof of a profitable strategy and does not account for fees, slippage, taxes, news or market impact.")
+        st.write("The central estimate selects among a small set of conservative return/trend candidates using prior walk-forward price errors, with a no-change baseline fallback. The descriptive range uses ATR and recent realised volatility. The model is not trained to promise a target accuracy. The report also checks SMA 20/50/200, RSI 14, MACD, relative volume and recent swing levels.")
+        st.write("The historical test is a rolling one-session backtest that re-selects the candidate using only earlier observations and compares price error with a no-change baseline. It is not proof of a profitable strategy and does not account for fees, slippage, taxes, news or market impact.")
         for warning in a["warnings"]: st.warning(warning)
     st.caption("Educational analysis only · Not investment advice · No real orders are placed.")
