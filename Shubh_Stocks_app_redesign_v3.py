@@ -101,6 +101,19 @@ st.markdown(
     [data-testid="stAlert"] { border-radius:12px; }
     hr { border-color:#203332; margin:1.2rem 0; }
     small, .stCaption, [data-testid="stCaptionContainer"] { color:#829a90; }
+    /* Calm, consistent surfaces: detailed without adding more controls. */
+    [data-testid="stSidebar"] .stRadio > label { font-weight: 700; }
+    [data-testid="stSidebar"] [role="radiogroup"] { gap: .25rem; }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        padding: .48rem .62rem; border-radius: 9px; margin: 0;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background: rgba(51, 174, 119, .13);
+        border: 1px solid rgba(86, 218, 157, .35);
+    }
+    [data-testid="stExpander"] summary { font-weight: 650; }
+    [data-testid="stMetric"] { min-height: 94px; }
+    .stock-search-note { color:#8fa69c; font-size:.78rem; }
     @media (max-width: 900px) {
         .block-container { padding-left:1rem; padding-right:1rem; }
         .brand-title { font-size:1.25rem; }
@@ -116,7 +129,9 @@ st.markdown(
 # ---------------------------------------------------------
 ensure_paper_state(st.session_state)
 if "workspace" not in st.session_state:
-    st.session_state.workspace = "Chart Playground"
+    st.session_state.workspace = "Home"
+elif st.session_state.workspace not in {"Home", "Stock Analysis", "Paper Trading", "More tools"}:
+    st.session_state.workspace = "Home"
 
 
 def money(value, currency):
@@ -159,35 +174,39 @@ with st.sidebar:
 
     page = st.radio(
         "Workspace",
-        [
-            "Chart Playground",
-            "AI Technical Analyst",
-            "Risk Studio",
-            "Tomorrow's Market Prep",
-            "Today's Market Analyst",
-            "Paper Trading",
-            "Data & Setup",
-        ],
+        ["Home", "Stock Analysis", "Paper Trading", "More tools"],
         key="workspace",
         label_visibility="collapsed",
     )
+    if page == "More tools":
+        page = st.selectbox(
+            "More tools",
+            ["Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
+            key="advanced_workspace",
+        )
+    elif page == "Home":
+        page = "Chart Playground"
+    elif page == "Stock Analysis":
+        page = "AI Technical Analyst"
 
     st.markdown("---")
-    st.markdown('<p class="section-kicker">Market & instrument</p>', unsafe_allow_html=True)
+    st.markdown('<p class="section-kicker">Find a stock</p>', unsafe_allow_html=True)
     market = st.selectbox("Market", ["India (NSE)", "US (NASDAQ / NYSE)"])
     default_symbol = "RELIANCE.NS" if market.startswith("India") else "AAPL"
     symbol = st.text_input(
         "Company name or ticker",
         value=default_symbol,
-        help="Examples: RELIANCE.NS, TCS.NS, INFY.NS, AAPL, MSFT",
+        placeholder="e.g. Reliance, TCS, AAPL",
+        help="Search by company name or ticker. Examples: Reliance, TCS, INFY, AAPL, MSFT",
     ).strip()
 
-    st.markdown('<p class="section-kicker">Historical data</p>', unsafe_allow_html=True)
-    period = st.selectbox("History to load", ["1y", "3y", "5y", "10y"], index=3)
-    interval = st.selectbox("Data interval", ["1d", "1wk", "1mo"], index=0)
-    refresh = st.button("↻  Refresh market data", use_container_width=True)
-
-    st.caption("Data coverage depends on the symbol and provider.")
+    with st.expander("Advanced data settings", expanded=False):
+        period = st.selectbox("History to load", ["1y", "3y", "5y", "10y"], index=3)
+        interval = st.selectbox("Data interval", ["1d", "1wk", "1mo"], index=0)
+        st.caption("Longer history supports context; the chart opens on a shorter visible range.")
+        refresh = st.button("↻ Refresh market data", use_container_width=True)
+    if "refresh" not in locals():
+        refresh = False
     st.markdown("---")
     st.caption("Shubh Stocks is an educational analysis and paper-trading workspace. No real orders are placed.")
 
@@ -295,28 +314,29 @@ def render_chart_playground(chart_data, key_prefix="main"):
     tools_col, chart_col, insight_col = st.columns([0.82, 3.35, 1.18], gap="medium")
 
     with tools_col:
-        st.markdown('<p class="section-kicker">Chart tools</p>', unsafe_allow_html=True)
-        chart_style = st.radio(
-            "Display",
-            ["Candles", "Line"],
-            key=f"{key_prefix}_style",
-            label_visibility="collapsed",
-        )
-        overlays = st.multiselect(
-            "Overlays",
-            ["SMA 20", "SMA 50", "SMA 200"],
-            default=["SMA 20", "SMA 50"],
-            key=f"{key_prefix}_overlays",
-        )
-        show_volume = st.toggle("Volume", value=True, key=f"{key_prefix}_volume")
-        show_rsi = st.toggle("RSI panel", value=False, key=f"{key_prefix}_rsi")
-        chart_range = st.selectbox(
-            "Visible range",
-            ["1M", "3M", "6M", "1Y", "3Y", "5Y", "All"],
-            index=3,
-            key=f"{key_prefix}_range",
-        )
-        st.caption("Use the chart toolbar to zoom, pan and reset the view.")
+        with st.expander("Chart settings", expanded=False):
+            st.markdown('<p class="section-kicker">Chart display</p>', unsafe_allow_html=True)
+            chart_style = st.radio(
+                "Display",
+                ["Candles", "Line"],
+                key=f"{key_prefix}_style",
+                label_visibility="collapsed",
+            )
+            overlays = st.multiselect(
+                "Moving averages",
+                ["SMA 20", "SMA 50", "SMA 200"],
+                default=["SMA 20", "SMA 50"],
+                key=f"{key_prefix}_overlays",
+            )
+            show_volume = st.toggle("Show volume", value=True, key=f"{key_prefix}_volume")
+            show_rsi = st.toggle("Show RSI panel", value=False, key=f"{key_prefix}_rsi")
+            chart_range = st.selectbox(
+                "Visible range",
+                ["1M", "3M", "6M", "1Y", "3Y", "5Y", "All"],
+                index=3,
+                key=f"{key_prefix}_range",
+            )
+        st.caption("Zoom and pan directly on the chart.")
 
     range_days = {
         "1M": 31, "3M": 92, "6M": 183, "1Y": 366,
