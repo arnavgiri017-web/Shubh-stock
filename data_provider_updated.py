@@ -6,6 +6,22 @@ import pandas as pd
 INDIA_EXCHANGES = {"NSI", "BSE", "NSE"}
 US_EXCHANGES = {"NMS", "NGM", "NCM", "NYQ", "ASE", "NASDAQ", "NYSE"}
 
+# Reliable aliases for common Indian company names when provider search is
+# unavailable or returns no usable result. Keys are compacted uppercase names.
+COMPANY_ALIASES = {
+    "RELIANCE": "RELIANCE.NS",
+    "RELIANCEINDUSTRIES": "RELIANCE.NS",
+    "RELIANCEINDUSTRIESLIMITED": "RELIANCE.NS",
+    "TATACONSULTANCYSERVICES": "TCS.NS",
+    "TATACONSULTANCYSERVICESLIMITED": "TCS.NS",
+    "INFOSYS": "INFY.NS",
+    "INFOSYSLIMITED": "INFY.NS",
+    "HDFCBANK": "HDFCBANK.NS",
+    "ICICIBANK": "ICICIBANK.NS",
+    "STATEBANKOFINDIA": "SBIN.NS",
+    "SBIBANK": "SBIN.NS",
+}
+
 
 def _normalise_symbol(value: str) -> str:
     """Clean a user-entered ticker without changing its exchange suffix."""
@@ -26,9 +42,14 @@ def search_companies(query: str, market: str = "India"):
     try:
         import yfinance as yf
 
-        market_hint = "India NSE" if str(market).lower().startswith("india") else "US stock"
-        search = yf.Search(f"{query} {market_hint}", max_results=12, news_count=0)
+        # Search the user's actual phrase first. Adding exchange words to the
+        # query can cause Yahoo to return no company matches for long names.
+        search = yf.Search(query, max_results=20, news_count=0)
         quotes = getattr(search, "quotes", None) or []
+        if not quotes:
+            market_hint = "India NSE" if str(market).lower().startswith("india") else "US stock"
+            search = yf.Search(f"{query} {market_hint}", max_results=20, news_count=0)
+            quotes = getattr(search, "quotes", None) or []
 
         results = []
         seen = set()
@@ -86,6 +107,13 @@ def resolve_symbol(symbol_or_name: str, market: str = None) -> str:
         return ""
 
     cleaned = _normalise_symbol(raw)
+    compact_name = re.sub(r"[^A-Z0-9]", "", cleaned)
+
+    # Known company aliases work even if Yahoo Finance search is unavailable.
+    if market and str(market).lower().startswith("us"):
+        pass
+    elif compact_name in COMPANY_ALIASES:
+        return COMPANY_ALIASES[compact_name]
 
     # Explicit exchange-qualified symbols are unambiguous and must be preserved.
     if "." in cleaned:
