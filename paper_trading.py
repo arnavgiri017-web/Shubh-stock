@@ -106,12 +106,13 @@ def execute_paper_order(state, symbol: str, side: str, quantity: int, price: flo
         realised = (execution_price - float(current["avg_price"])) * qty
         remaining = held_qty - qty
         balances[code] = float(balances[code]) + value
+        current.update({"qty": remaining, "last_price": execution_price, "currency": code})
         if remaining:
-            current.update({"qty": remaining, "last_price": execution_price, "currency": code})
+            positions[ticker] = current
         else:
             positions.pop(ticker, None)
 
-    if action == "BUY" or current.get("qty", 0) > 0:
+    if action == "BUY":
         positions[ticker] = current
     state["positions"] = positions
     state["cash_by_currency"] = balances
