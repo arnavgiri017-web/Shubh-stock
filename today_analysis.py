@@ -107,6 +107,61 @@ def _trend_label(latest: pd.Series) -> tuple[str, str]:
     return "Mixed / sideways alignment", "warning"
 
 
+def _technical_alignment(df: pd.DataFrame) -> dict:
+    """Summarise independent intraday factors; this is not a prediction-accuracy score."""
+    latest = df.iloc[-1]
+    factors = []
+    score = 0
+    if latest["EMA 9"] > latest["EMA 20"]:
+        score += 1
+        factors.append(("EMA structure", "Positive: EMA 9 is above EMA 20."))
+    elif latest["EMA 9"] < latest["EMA 20"]:
+        score -= 1
+        factors.append(("EMA structure", "Negative: EMA 9 is below EMA 20."))
+    else:
+        factors.append(("EMA structure", "Neutral: the two EMAs are equal."))
+
+    if latest["Close"] > latest["VWAP"]:
+        score += 1
+        factors.append(("VWAP position", "Positive: price is above session VWAP."))
+    elif latest["Close"] < latest["VWAP"]:
+        score -= 1
+        factors.append(("VWAP position", "Negative: price is below session VWAP."))
+    else:
+        factors.append(("VWAP position", "Neutral: price is at session VWAP."))
+
+    rsi = float(latest["RSI 14"]) if pd.notna(latest["RSI 14"]) else np.nan
+    if np.isfinite(rsi):
+        if rsi > 55:
+            score += 1
+            factors.append(("RSI momentum", f"Positive: RSI is {rsi:.1f}, above the middle zone."))
+        elif rsi < 45:
+            score -= 1
+            factors.append(("RSI momentum", f"Negative: RSI is {rsi:.1f}, below the middle zone."))
+        else:
+            factors.append(("RSI momentum", f"Neutral: RSI is {rsi:.1f}."))
+    else:
+        factors.append(("RSI momentum", "Unavailable: more candles are needed."))
+
+    if len(df) >= 4:
+        momentum = float(latest["Close"] / df["Close"].iloc[-4] - 1)
+        if momentum > 0.001:
+            score += 1
+            factors.append(("Recent momentum", f"Positive: last three-bar move is {momentum*100:+.2f}%."))
+        elif momentum < -0.001:
+            score -= 1
+            factors.append(("Recent momentum", f"Negative: last three-bar move is {momentum*100:+.2f}%."))
+        else:
+            factors.append(("Recent momentum", f"Neutral: last three-bar move is {momentum*100:+.2f}%."))
+    else:
+        factors.append(("Recent momentum", "Unavailable: more candles are needed."))
+
+    label = ("Bullish factor alignment" if score >= 2 else
+             "Bearish factor alignment" if score <= -2 else
+             "Mixed / neutral factors")
+    return {"score": score, "label": label, "factors": factors}
+
+
 def render_today_analyst(symbol: str, currency: Optional[str] = None) -> None:
     """Render the Today's Market Analyst page inside the Shubh Stocks app."""
     symbol = (symbol or "").strip()
@@ -141,6 +196,7 @@ def render_today_analyst(symbol: str, currency: Optional[str] = None) -> None:
     change_pct = (change / previous_close * 100) if previous_close else 0.0
     cur = _currency_for_symbol(symbol, currency)
     trend, trend_state = _trend_label(latest)
+    alignment = _technical_alignment(df)
 
     timestamp_col = "Datetime" if "Datetime" in df.columns else "Date" if "Date" in df.columns else None
     if timestamp_col:
@@ -169,6 +225,8 @@ def render_today_analyst(symbol: str, currency: Optional[str] = None) -> None:
     c.metric("Change from first candle", f"{session_change:+.2f}%")
 
     st.markdown("#### Technical reading")
+    st.metric("Multi-factor alignment (not accuracy)", alignment["label"],
+              f"Net factor score: {alignment['score']:+d} / 4")
     if trend_state == "success":
         st.success(trend)
     elif trend_state == "error":
@@ -186,9 +244,9 @@ def render_today_analyst(symbol: str, currency: Optional[str] = None) -> None:
 
     price_vwap = "above" if latest["Close"] >= latest["VWAP"] else "below"
     ema_alignment = "above" if latest["EMA 9"] >= latest["EMA 20"] else "below"
-    st.write(f"- Price is **{price_vwap}** the calculated VWAP for the loaded candles.")
-    st.write(f"- EMA 9 is **{ema_alignment}** EMA 20.")
-    st.write(f"- {rsi_text}")
+    for factor_name, factor_text in alignment["factors"]:
+        st.write(f"- **{factor_name}:** {factor_text}")
+    st.caption("The factor score describes current indicator agreement only. It is not a probability, backtested hit rate, or forecast of the next move.")
     st.caption("These are indicator observations, not buy/sell signals or a forecast of the closing price.")
 
     with st.expander("View latest indicator values"):
