@@ -1,6 +1,6 @@
-# Shubh Stocks — Python Starter
+# Shubh Stocks
 
-A dark, Streamlit-based starter for Shubh Stocks. It includes a stock dashboard, line/candlestick charts, common technical indicators, historical risk statistics, and session-based paper trading.
+A dark, Streamlit-based educational workspace for exploring India and US equities. The V3 app includes historical charts, technical indicators, risk statistics, an intraday analyst, an explainable next-session estimate, and session-based paper trading.
 
 ## Run locally
 
@@ -9,45 +9,51 @@ Requires Python 3.10+.
 ```bash
 python -m venv .venv
 # Windows:
-.venv\Scripts\activate
+.venv\\Scripts\\activate
 # macOS/Linux:
 source .venv/bin/activate
 
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run Shubh_Stocks_app_redesign_v3.py
 ```
 
 Open the local URL Streamlit prints (usually http://localhost:8501).
 
-## Ticker examples
+## Markets and symbols
 
 - India: `RELIANCE.NS`, `TCS.NS`, `INFY.NS`
 - US: `AAPL`, `MSFT`, `NVDA`
 
-Yahoo Finance history is fetched through `yfinance`. Provider access and terms can change; this is not an exchange-certified feed. The app requests up to 10 years of daily data when `10y` is selected, subject to provider availability.
+The symbol field accepts tickers and attempts company-name lookup through Yahoo Finance search. Search results depend on provider availability and should be checked before relying on the match.
 
-## What works in this starter
+## Included workspaces
 
-- Streamlit navigation and dark UI
-- Line and candlestick price charts
-- SMA 20/50/200, RSI 14 and MACD calculations
-- Historical annualized volatility, maximum drawdown, best/worst daily return
-- Virtual buy/sell orders using a session-only demo balance
-- Demo fallback data if `yfinance` is missing (clearly labeled as synthetic)
+- **Chart Playground:** candlestick and line charts, SMA overlays, volume, RSI, zoom and visible-range controls.
+- **AI Technical Analyst:** explainable rule-based indicator summary. It is not a trained predictive AI model.
+- **Risk Studio:** annualized volatility, maximum drawdown, best/worst observed bar return and drawdown chart.
+- **Tomorrow's Market Prep:** statistical one-session estimate, conditional scenarios and a rolling historical test. This is not a probability or a guarantee.
+- **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
+- **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
+- **Data & Setup:** provider and limitation notes.
 
-## What is not production-ready
+## Data notes
 
-- The technical analyst is a transparent rule-based summary, not a trained AI model.
-- No predictive accuracy is guaranteed. A production analyst needs walk-forward backtesting, leakage controls, benchmarks and documented evaluation.
-- Paper trading resets when the Streamlit session resets; there is no database or multi-user account system.
-- No real-time market feed, broker integration, authentication, durable trade ledger, alerts, or licensed market-data service is included.
-- Price history may be adjusted by the provider; corporate actions and historical fundamentals require additional handling.
-- No investment advice. Historical results do not predict future returns.
+Historical and intraday prices are retrieved through `yfinance` / Yahoo Finance. This is not an exchange-certified or guaranteed real-time feed. Provider access, coverage, delays, adjusted prices and terms can change. The app validates returned OHLC candles and labels synthetic demo data when it is used.
 
-## Suggested production architecture
+## Paper-trading limitations
 
-1. Choose a licensed data provider for NSE/BSE and US markets.
-2. Add a backend API and database (for example FastAPI + PostgreSQL) with caching and symbol metadata.
-3. Persist paper portfolios and trades with user accounts and audit logs.
-4. Build a walk-forward backtesting pipeline before making any accuracy claims.
-5. Add tests for indicator calculations, order validation, corporate actions and timezone/session handling.
+Paper accounts are stored in the current Streamlit session. They are not durable accounts and can reset when the session ends or the app restarts. INR and USD cash balances are kept separate, but currency conversion, brokerage, taxes, slippage, market impact, broker integration, and multi-user authentication are not implemented. No real orders are ever sent.
+
+## Testing
+
+Run the core unit tests from the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Important limitations
+
+- Technical summaries and historical estimates are educational references, not investment advice.
+- Historical patterns do not guarantee future results. The rolling estimator test is sample-dependent and does not prove a profitable strategy.
+- Production use would require licensed market data, robust backend storage, authentication, audit logs, deeper corporate-action handling, and broader automated testing.
