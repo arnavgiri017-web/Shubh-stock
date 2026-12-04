@@ -51,6 +51,11 @@ def load_intraday_data(symbol: str, period: str = "1d", interval: str = "5m"):
             data[time_col] = pd.to_datetime(data[time_col], errors="coerce")
             data = data.dropna(subset=[time_col]).sort_values(time_col)
             data = data.drop_duplicates(subset=[time_col], keep="last")
+        valid_ohlc = (
+            (data["High"] >= data[["Open", "Close", "Low"]].max(axis=1))
+            & (data["Low"] <= data[["Open", "Close", "High"]].min(axis=1))
+        )
+        data = data.loc[valid_ohlc].copy()
         data["Volume"] = data["Volume"].fillna(0).clip(lower=0)
         if data.empty:
             return pd.DataFrame(), "The provider returned no valid intraday OHLC candles."
@@ -234,16 +239,6 @@ def render_today_analyst(symbol: str, currency: Optional[str] = None) -> None:
     else:
         st.warning(trend)
 
-    rsi = float(latest["RSI 14"])
-    if rsi >= 70:
-        rsi_text = "RSI is in a traditionally high zone; this alone does not confirm a reversal."
-    elif rsi <= 30:
-        rsi_text = "RSI is in a traditionally low zone; this alone does not confirm a rebound."
-    else:
-        rsi_text = "RSI is between the commonly watched 30 and 70 levels."
-
-    price_vwap = "above" if latest["Close"] >= latest["VWAP"] else "below"
-    ema_alignment = "above" if latest["EMA 9"] >= latest["EMA 20"] else "below"
     for factor_name, factor_text in alignment["factors"]:
         st.write(f"- **{factor_name}:** {factor_text}")
     st.caption("The factor score describes current indicator agreement only. It is not a probability, backtested hit rate, or forecast of the next move.")
