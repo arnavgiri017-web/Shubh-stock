@@ -5,6 +5,9 @@ import numpy as np
 import pandas as pd
 
 from analysis import add_indicators, calculate_risk, build_technical_summary
+from unittest.mock import patch
+
+from data_provider_updated import resolve_symbol
 from paper_trading import (
     STARTING_CASH,
     account_snapshot,
@@ -32,6 +35,18 @@ class IndicatorTests(unittest.TestCase):
     def test_empty_summary_is_safe(self):
         result = build_technical_summary(pd.DataFrame())
         self.assertEqual(result["bias"], "Insufficient data")
+
+
+class SymbolResolutionTests(unittest.TestCase):
+    @patch("data_provider_updated.search_companies")
+    def test_exchange_qualified_ticker_is_preserved(self, search):
+        self.assertEqual(resolve_symbol("RELIANCE.NS", "India"), "RELIANCE.NS")
+        search.assert_not_called()
+
+    @patch("data_provider_updated.search_companies", return_value=[{"symbol": "AAPL"}])
+    def test_title_case_company_name_uses_search(self, search):
+        self.assertEqual(resolve_symbol("Apple", "US"), "AAPL")
+        search.assert_called_once()
 
 
 class PaperTradingTests(unittest.TestCase):
