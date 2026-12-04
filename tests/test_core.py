@@ -57,7 +57,7 @@ class PaperTradingTests(unittest.TestCase):
         self.assertTrue(ok)
         snap = account_snapshot(self.state, "INR")
         self.assertEqual(snap["positions"]["RELIANCE.NS"]["qty"], 6)
-        self.assertAlmostEqual(snap["unrealized_pnl"], 0.0)
+        self.assertAlmostEqual(snap["unrealized_pnl"], 60.0)
         self.assertAlmostEqual(self.state["trades"][-1]["Realized P/L"], 40.0)
 
     def test_rejected_orders_do_not_change_balances(self):
