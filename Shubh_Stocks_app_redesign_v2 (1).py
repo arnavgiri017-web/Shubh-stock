@@ -487,132 +487,17 @@ def render_risk():
     st.caption("Risk statistics describe the selected historical period. They are not forecasts or guarantees.")
 
 
-def render_paper():
-    st.subheader("Paper trading desk")
-    st.caption("Practice with virtual funds only. No real orders are sent to a broker.")
-
-    positions = st.session_state.positions
-    total_unrealized = sum(
-        pos["qty"] * (pos.get("last_price", pos["avg_price"]) - pos["avg_price"])
-        for pos in positions.values()
-    )
-    total_market_value = sum(
-        pos["qty"] * pos.get("last_price", pos["avg_price"])
-        for pos in positions.values()
-    )
-    portfolio_value = st.session_state.cash + total_market_value
-
-    a, b, c, d = st.columns(4)
-    a.metric("Virtual cash", money(st.session_state.cash, currency))
-    b.metric("Positions", len(positions))
-    c.metric("Unrealized P/L", money(total_unrealized, currency))
-    d.metric("Portfolio value", money(portfolio_value, currency))
-
-    st.markdown("#### Simulated order")
-    order_col, detail_col = st.columns([1, 1.3])
-    with order_col:
-        side = st.radio("Order side", ["Buy", "Sell"], horizontal=True)
-        qty = st.number_input("Quantity", min_value=1, max_value=1_000_000, value=1, step=1)
-        execution_price = float(latest["Close"])
-        st.write(f"Indicative price: **{money(execution_price, currency)}**")
-        order_total = qty * execution_price
-        st.caption(f"Estimated order value: {money(order_total, currency)}")
-        submit = st.button(f"Simulate {side.lower()} order", type="primary", use_container_width=True)
-
-    with detail_col:
-        st.info(
-            "Paper trades are recorded in this browser session. The displayed price is the latest "
-            "loaded close, not a live execution quote."
-        )
-
-    if submit:
-        current = st.session_state.positions.get(
-            symbol, {"qty": 0, "avg_price": 0.0, "last_price": execution_price}
-        )
-        if side == "Buy":
-            if order_total > st.session_state.cash:
-                st.error("Not enough virtual cash for this order.")
-            else:
-                new_qty = current["qty"] + int(qty)
-                current["avg_price"] = (
-                    current["qty"] * current["avg_price"] + order_total
-                ) / new_qty
-                current["qty"] = new_qty
-                current["last_price"] = execution_price
-                st.session_state.cash -= order_total
-                st.session_state.positions[symbol] = current
-                st.session_state.trades.append({
-                    "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Symbol": symbol, "Side": "BUY", "Qty": int(qty), "Price": execution_price,
-                    "Value": order_total,
-                })
-                st.success("Simulated buy recorded.")
-                st.rerun()
-        else:
-            if int(qty) > current["qty"]:
-                st.error("You cannot sell more shares than you hold.")
-            else:
-                current["qty"] -= int(qty)
-                current["last_price"] = execution_price
-                st.session_state.cash += order_total
-                if current["qty"] == 0:
-                    st.session_state.positions.pop(symbol, None)
-                else:
-                    st.session_state.positions[symbol] = current
-                st.session_state.trades.append({
-                    "Time": pd.Timestamp.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    "Symbol": symbol, "Side": "SELL", "Qty": int(qty), "Price": execution_price,
-                    "Value": order_total,
-                })
-                st.success("Simulated sell recorded.")
-                st.rerun()
-
-    if positions:
-        st.markdown("#### Open positions")
-        position_rows = []
-        for held_symbol, pos in positions.items():
-            last_price = pos.get("last_price", pos["avg_price"])
-            position_rows.append({
-                "Symbol": held_symbol,
-                "Quantity": pos["qty"],
-                "Average price": pos["avg_price"],
-                "Last price": last_price,
-                "Market value": pos["qty"] * last_price,
-                "Unrealized P/L": (last_price - pos["avg_price"]) * pos["qty"],
-            })
-        st.dataframe(pd.DataFrame(position_rows), hide_index=True, use_container_width=True)
-
-    if st.session_state.trades:
-        st.markdown("#### Trade history")
-        st.dataframe(
-            pd.DataFrame(st.session_state.trades[::-1]),
-            hide_index=True,
-            use_container_width=True,
-        )
-
-    with st.expander("Reset paper account"):
-        st.warning("This clears all virtual cash, positions and trade history for this session.")
-        if st.button("Confirm reset paper account"):
-            st.session_state.cash = 1_000_000.0
-            st.session_state.positions = {}
-            st.session_state.trades = []
-            st.rerun()
-
-
-
 # ---------------------------------------------------------
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
-
+if page == "Chart Playground":
+    render_chart_playground(df)
 
 elif page == "AI Technical Analyst":
     render_analyst()
     st.markdown("---")
     st.markdown("#### Price context")
-    render_chart_playground(
-        df.tail(min(len(df), 750)),
-        key_prefix="analyst"
-    )
+    render_chart_playground(df.tail(min(len(df), 750)), key_prefix="analyst")
 
 elif page == "Risk Studio":
     render_risk()
@@ -623,7 +508,24 @@ elif page == "Tomorrow's Market Prep":
         symbol,
         currency=currency,
         market=market,
-        data_source=data_source
+        data_source=data_source,
+    )
+
+elif page == "Today's Market Analyst":
+    render_today_analyst(symbol)
+
+elif page == "Paper Trading":
+    render_paper()
+
+elif page == "Data & Setup":
+    st.subheader("Data coverage & setup")
+    st.write(f"Selected symbol: {symbol}")
+    st.write(f"Market: {market}")
+    st.write(f"Currency: {currency}")
+    st.write(f"Data source: {data_source}")
+    st.caption(
+        "Historical indicators are educational tools, not predictions or investment advice."
+    )
     )
 
 elif page == "Today's Market Analyst":
