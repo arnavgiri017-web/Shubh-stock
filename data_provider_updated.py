@@ -85,16 +85,14 @@ def resolve_symbol(symbol_or_name: str, market: str = None) -> str:
 
     cleaned = _normalise_symbol(raw)
 
-    # Explicit exchange suffix or ticker-like input: don't reinterpret it.
-    if "." in cleaned or re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,9}", cleaned):
-        # For plain words such as GRAPHITE, try company lookup first.
-        # Common short ticker forms remain valid if lookup finds nothing.
-        if "." in cleaned or len(cleaned) <= 5:
-            if market:
-                matches = search_companies(raw, market)
-                if matches:
-                    return matches[0]["symbol"]
-            return cleaned
+    # Explicit exchange-qualified symbols are unambiguous and must be preserved.
+    if "." in cleaned:
+        return cleaned
+
+    # Short, uppercase ticker input (AAPL, TCS, BRK-B) is treated as a ticker.
+    # Normal title/lowercase text such as "Apple" still goes through company search.
+    if len(cleaned) <= 5 and raw.strip().isupper() and re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,9}", cleaned):
+        return cleaned
 
     if market:
         matches = search_companies(raw, market)
