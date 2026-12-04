@@ -138,11 +138,24 @@ def _forecast_from_history(history, model="adaptive"):
         atr = last * 0.015
     if not np.isfinite(daily_sigma):
         daily_sigma = 0.015
-    # A descriptive volatility envelope, not a confidence interval or guaranteed range.
-    half_width = max(1.00 * atr, last * daily_sigma * 1.00, last * 0.003)
-    return {"predicted": predicted, "low": max(0.01, predicted-half_width),
-            "high": predicted+half_width, "drift_pct": drift*100,
+    # Calibrate the next-session full-candle envelope from prior observed excursions.
+    # Every observation uses only a previous close and its following completed candle.
+    previous_close = close.shift(1)
+    up_excursion = (history["High"] / previous_close - 1).replace([np.inf, -np.inf], np.nan)
+    down_excursion = (1 - history["Low"] / previous_close).replace([np.inf, -np.inf], np.nan)
+    full_excursion = pd.concat([up_excursion, down_excursion], axis=1).max(axis=1)
+    calibrated = full_excursion.dropna().tail(120)
+    empirical_width = float(calibrated.quantile(0.80)) if len(calibrated) >= 30 else np.nan
+    # Keep a volatility floor so a quiet sample does not create an implausibly narrow band.
+    volatility_floor = max(0.75 * atr / last, 0.75 * daily_sigma, 0.003)
+    half_width_pct = max(empirical_width if np.isfinite(empirical_width) else 0.0,
+                         volatility_floor)
+    half_width = last * half_width_pct
+    return {"predicted": predicted, "low": max(0.01, last-half_width),
+            "high": last+half_width, "drift_pct": drift*100,
             "atr": atr, "sigma_pct": daily_sigma*100,
+            "range_width_pct": half_width_pct*100,
+            "range_observations": int(len(calibrated)),
             "sma20": sma20, "sma50": sma50, "model": model}
 
 
@@ -205,14 +218,12 @@ def _backtest(x, max_samples=120):
     ad, pdirection = np.asarray(actual_dirs), np.asarray(pred_dirs)
     mask = ad != 0
     directional = float(np.mean(ad[mask] == pdirection[mask]) * 100) if mask.any() else np.nan
-    baseline_direction = float(np.mean(ad[mask] == 0) * 100) if mask.any() else np.nan
     range_coverage = float(np.mean((np.asarray(actual_lows) >= np.asarray(lows)) &
                                    (np.asarray(actual_highs) <= np.asarray(highs))) * 100)
     return {"n": len(actuals), "mae_pct": float(np.mean(errors)),
             "median_error_pct": float(np.median(errors)),
             "baseline_mae_pct": float(np.mean(baseline_errors)),
             "directional_accuracy": directional,
-            "baseline_directional_accuracy": baseline_direction,
             "range_coverage_pct": range_coverage,
             "selected_models": sorted(set(models))}
 
@@ -277,6 +288,8 @@ def analyse_next_session(data, symbol, market=None, data_source="Yahoo Finance")
             "estimate": forecast["predicted"], "range_low": forecast["low"],
             "forecast_model": forecast.get("validation_model", "flat"),
             "range_high": forecast["high"], "estimated_change": forecast["drift_pct"],
+            "range_width_pct": forecast.get("range_width_pct", np.nan),
+            "range_observations": forecast.get("range_observations", 0),
             "backtest": backtest, "candle_note": candle_note, "warnings": warnings}
 
 
@@ -333,18 +346,18 @@ def render_tomorrow_prep(data, symbol, currency="₹", market=None, data_source=
         b3.metric("Directional accuracy", f"{bt['directional_accuracy']:.1f}%" if np.isfinite(bt['directional_accuracy']) else "N/A")
         b4, b5, b6 = st.columns(3)
         b4.metric("No-change baseline error", f"{bt['baseline_mae_pct']:.2f}%")
-        b5.metric("Estimated-range coverage", f"{bt['range_coverage_pct']:.1f}%")
+        b5.metric("Full-candle range coverage", f"{bt['range_coverage_pct']:.1f}%")
         b6.metric("Model selected today", a["forecast_model"].replace("_", " ").title())
         if bt["mae_pct"] > bt["baseline_mae_pct"]:
             st.warning("The adaptive estimate underperformed the simple no-change baseline in this test window.")
-        st.caption("Walk-forward historical test: each forecast and model selection uses only earlier sessions. Range coverage means the full next-session high-low candle fell inside the estimated envelope. These are historical diagnostics, not future guarantees.")
+        st.caption("Walk-forward historical test: each forecast and model selection uses only earlier sessions. The range is calibrated from the trailing 80th percentile of prior full-candle excursions (with an ATR/volatility floor). Coverage is the share of test candles fully contained by the envelope; it is not directional accuracy or a guaranteed probability.")
     else:
         st.info("Not enough history to calculate a meaningful rolling test yet.")
 
     st.markdown("### Final analyst conclusion")
     st.write(f"Using the last completed close of {currency}{a['close']:,.2f}, the model's central estimate is {currency}{a['estimate']:,.2f}, with a broad historical range reference of {currency}{a['range_low']:,.2f}–{currency}{a['range_high']:,.2f}. The technical picture is {a['trend'].lower()}. Treat this as an uncertain scenario estimate, not a promise about tomorrow's price.")
     with st.expander("Method, risk notes & limitations"):
-        st.write("The central estimate selects among a small set of conservative return/trend candidates using prior walk-forward price errors, with a no-change baseline fallback. The descriptive range uses ATR and recent realised volatility. The model is not trained to promise a target accuracy. The report also checks SMA 20/50/200, RSI 14, MACD, relative volume and recent swing levels.")
+        st.write("The central estimate selects among a small set of conservative return/trend candidates using prior walk-forward price errors, with a no-change baseline fallback. The full-candle range uses the trailing empirical 80th percentile of prior one-session high/low excursions, subject to an ATR and realised-volatility floor. Its actual historical coverage is measured separately. The model is not trained to promise a target accuracy. The report also checks SMA 20/50/200, RSI 14, MACD, relative volume and recent swing levels.")
         st.write("The historical test is a rolling one-session backtest that re-selects the candidate using only earlier observations and compares price error with a no-change baseline. It is not proof of a profitable strategy and does not account for fees, slippage, taxes, news or market impact.")
         for warning in a["warnings"]: st.warning(warning)
     st.caption("Educational analysis only · Not investment advice · No real orders are placed.")
