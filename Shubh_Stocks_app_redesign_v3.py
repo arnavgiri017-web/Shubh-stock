@@ -94,9 +94,19 @@ def money(value, currency):
     return f"{currency}{value:,.2f}"
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def cached_resolve(symbol_or_name, market):
+    return resolve_symbol(symbol_or_name, market)
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def cached_load(symbol, period, interval):
     return load_stock_data(symbol.strip().upper(), period, interval)
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def cached_company_logo(symbol):
+    return get_company_logo(symbol)
 
 
 # ---------------------------------------------------------
@@ -157,7 +167,7 @@ if refresh:
     cached_load.clear()
 
 requested_name = symbol
-symbol = resolve_symbol(requested_name, market)
+symbol = cached_resolve(requested_name, market)
 
 with st.spinner(f"Loading {requested_name or 'market'} data…"):
     df, data_source, data_note = cached_load(symbol, period, interval)
@@ -177,6 +187,13 @@ latest = df.iloc[-1]
 previous = df.iloc[-2] if len(df) > 1 else latest
 change = ((float(latest["Close"]) / float(previous["Close"])) - 1) * 100 if float(previous["Close"]) else 0
 risk = calculate_risk(df)
+# Annualize volatility using the selected bar frequency rather than assuming daily bars.
+periods_per_year = {"1d": 252, "1wk": 52, "1mo": 12}.get(interval, 252)
+bar_returns = df["Close"].pct_change().dropna()
+if len(bar_returns) > 1:
+    risk["volatility"] = float(bar_returns.std(ddof=1) * np.sqrt(periods_per_year) * 100)
+else:
+    risk["volatility"] = 0.0
 summary = build_technical_summary(df)
 
 # Update the currently selected holding's mark-to-market price.
@@ -203,12 +220,12 @@ with head_left:
     )
     st.caption("A premium workspace to explore price action, indicators and simulated trades.")
 with head_right:
-    logo_url = get_company_logo(symbol)
+    logo_url = cached_company_logo(symbol)
     if logo_url:
         st.image(logo_url, width=54)
 
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
-    st.caption(f"DATA · {data_source}")
+    st.caption(f"DATA · {data_source} · {interval} bars")
 
 if data_source == "demo":
     st.warning("DEMO DATA MODE — prices are synthetic and must not be used for investment decisions.")
@@ -230,6 +247,7 @@ m1, m2, m3, m4 = st.columns(4)
 m1.metric("Period high", money(float(df["High"].max()), currency))
 m2.metric("Period low", money(float(df["Low"].min()), currency))
 m3.metric("Annualized volatility", f"{risk['volatility']:.1f}%")
+# The selected interval is shown beside the snapshot to make the metric context explicit.
 m4.metric("Technical bias", str(summary.get("bias", "N/A")))
 
 st.markdown("---")
