@@ -6,7 +6,7 @@ from plotly.subplots import make_subplots
 from data_provider_updated import load_stock_data, resolve_symbol, get_company_logo
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
-
+from today_analysis import render_today_analyst
 
 # ---------------------------------------------------------
 # PAGE + THEME
@@ -124,6 +124,7 @@ with st.sidebar:
             "AI Technical Analyst",
             "Risk Studio",
             "Tomorrow's Market Prep",
+           "Today's Market Analyst",
             "Paper Trading",
             "Data & Setup",
         ],
@@ -598,9 +599,46 @@ def render_paper():
             st.rerun()
 
 
+
 # ---------------------------------------------------------
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
+
+
+elif page == "AI Technical Analyst":
+    render_analyst()
+    st.markdown("---")
+    st.markdown("#### Price context")
+    render_chart_playground(
+        df.tail(min(len(df), 750)),
+        key_prefix="analyst"
+    )
+
+elif page == "Risk Studio":
+    render_risk()
+
+elif page == "Tomorrow's Market Prep":
+    render_tomorrow_prep(
+        df,
+        symbol,
+        currency=currency,
+        market=market,
+        data_source=data_source
+    )
+
+elif page == "Today's Market Analyst":
+    render_today_analyst(symbol)
+
+elif page == "Paper Trading":
+    render_paper()
+
+elif page == "Data & Setup":
+    st.subheader("Data coverage & setup")
+    st.write(f"**Selected symbol:** {symbol}")
+    st.write(f"**Market:** {market}")
+    st.write(f"**Currency:** {currency}")
+    st.write(f"**Data source:** {data_source}")
+
 if page == "Chart Playground":
     render_chart_playground(df)
 elif page == "AI Technical Analyst":
@@ -611,10 +649,11 @@ elif page == "AI Technical Analyst":
 elif page == "Risk Studio":
     render_risk()
 elif page == "Tomorrow's Market Prep":
+    elif page == "Tomorrow's Market Prep":
     render_tomorrow_prep(df, symbol, currency=currency, market=market, data_source=data_source)
+elif page == "Today's Market Analyst":
+    render_today_analyst(symbol)
 elif page == "Paper Trading":
-    render_paper()
-elif page == "Data & Setup":
     st.subheader("Data coverage & setup")
     st.write(
         "The starter app retrieves historical prices through the configured data provider. "
