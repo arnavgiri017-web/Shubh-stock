@@ -476,8 +476,8 @@ def render_risk():
     a, b, c, d = st.columns(4)
     a.metric("Annualized volatility", f"{risk['volatility']:.2f}%")
     b.metric("Maximum drawdown", f"{risk['max_drawdown']:.2f}%")
-    c.metric("Best daily return", f"{risk['best_day']:.2f}%")
-    d.metric("Worst daily return", f"{risk['worst_day']:.2f}%")
+    c.metric("Best bar return", f"{risk['best_day']:.2f}%")
+    d.metric("Worst bar return", f"{risk['worst_day']:.2f}%")
     st.markdown("#### Historical drawdown")
     if "Drawdown" in df.columns:
         drawdown_fig = go.Figure()
@@ -499,7 +499,7 @@ def render_risk():
         drawdown_fig.update_yaxes(title_text="Drawdown (%)", gridcolor="#182b20")
         drawdown_fig.update_xaxes(gridcolor="#182b20")
         st.plotly_chart(drawdown_fig, use_container_width=True)
-    st.caption("Risk statistics describe the selected historical period. They are not forecasts or guarantees.")
+    st.caption(f"Risk statistics use the selected {interval} bars across the loaded history. Best/worst return refer to one bar, not necessarily one trading day. These are historical measures, not forecasts or guarantees.")
 
 
 def render_paper():
