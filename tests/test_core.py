@@ -49,6 +49,11 @@ class SymbolResolutionTests(unittest.TestCase):
         self.assertEqual(resolve_symbol("Apple", "US"), "AAPL")
         search.assert_called_once()
 
+    def test_compact_indian_company_names_resolve_without_provider_search(self):
+        self.assertEqual(resolve_symbol("RELIANCEINDUSTRIES", "India (NSE)"), "RELIANCE.NS")
+        self.assertEqual(resolve_symbol("Reliance Industries Limited", "India (NSE)"), "RELIANCE.NS")
+        self.assertEqual(resolve_symbol("Tata Consultancy Services", "India (NSE)"), "TCS.NS")
+
 
 class ForecastAndIntradayTests(unittest.TestCase):
     def setUp(self):
