@@ -56,6 +56,8 @@ def search_companies(query: str, market: str = "India"):
             else:
                 if symbol.endswith((".NS", ".BO")):
                     continue
+                if exchange and exchange.upper() not in US_EXCHANGES:
+                    continue
 
             seen.add(symbol)
             results.append({
