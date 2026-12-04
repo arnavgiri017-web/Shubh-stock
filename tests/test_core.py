@@ -69,6 +69,13 @@ class PaperTradingTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertAlmostEqual(account_snapshot(self.state, "INR")["cash"], before)
 
+    def test_selling_entire_position_removes_it(self):
+        execute_paper_order(self.state, "AAPL", "Buy", 3, 50.0, "USD")
+        ok, _ = execute_paper_order(self.state, "AAPL", "Sell", 3, 55.0, "USD")
+        self.assertTrue(ok)
+        self.assertEqual(account_snapshot(self.state, "USD")["positions"], {})
+        self.assertAlmostEqual(account_snapshot(self.state, "USD")["cash"], STARTING_CASH + 15.0)
+
     def test_reset_restores_both_accounts(self):
         execute_paper_order(self.state, "AAPL", "Buy", 1, 100.0, "USD")
         reset_paper_accounts(self.state)
