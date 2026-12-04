@@ -594,23 +594,39 @@ elif page == "Paper Trading":
 elif page == "Data & Setup":
     st.subheader("Data coverage & setup")
     st.write(
-        "The starter app retrieves historical prices through the configured data provider. "
-        "Provider availability, symbol coverage, terms and adjusted data can vary."
+        "Historical prices are retrieved through Yahoo Finance via yfinance. "
+        "This is a third-party source, not an exchange-certified or guaranteed live feed."
     )
-    st.write(
-        "The app can request up to 10 years of history. SMA, RSI, MACD, volatility and drawdown "
-        "are calculated locally by the analysis module."
+    st.markdown("#### Current data snapshot")
+    d1, d2, d3 = st.columns(3)
+    d1.metric("Resolved ticker", symbol)
+    d2.metric("Loaded bars", f"{len(df):,}")
+    d3.metric("Source interval", interval)
+    st.caption(
+        f"Loaded range: {df.index.min().strftime('%d %b %Y')} to "
+        f"{df.index.max().strftime('%d %b %Y')} · Requested history: {period}"
     )
+    if data_note:
+        st.info(data_note)
     st.markdown("#### Example symbols")
-    st.code("India: RELIANCE.NS, TCS.NS, INFY.NS\nUS: AAPL, MSFT, NVDA", language="text")
-    st.warning(
-        "The rule-based analyst is not a trained model and does not establish predictive accuracy. "
-        "Do not treat its outputs as investment advice."
-    )
-    st.markdown("#### Next engineering steps")
+    st.code("India: RELIANCE.NS, TCS.NS, INFY.NS\\nUS: AAPL, MSFT, NVDA", language="text")
+    st.markdown("#### Included capabilities")
     st.write(
-        "- Add company-name-to-ticker search and exchange-aware symbol validation in data_provider.py.\n"
-        "- Add company logos from a reliable, permitted source.\n"
-        "- Add persistent paper-trading storage if trades should survive sessions/devices.\n"
-        "- Add tests for indicator calculations and simulated order accounting."
+        "- Company-name/ticker resolution through provider search.\\n"
+        "- Historical line and candlestick charts with SMA, RSI, MACD and volume.\\n"
+        "- Risk statistics with interval-aware annualized volatility.\\n"
+        "- Intraday indicators and session VWAP when provider data is available.\\n"
+        "- Separate INR and USD virtual paper accounts with order validation.\\n"
+        "- Automated unit tests for indicator edge cases and paper-order accounting."
+    )
+    st.warning(
+        "The technical analyst is a transparent rule-based summary, not a trained predictive AI. "
+        "The next-session estimate is statistical and uncertain. Nothing here is investment advice."
+    )
+    st.markdown("#### Known limitations")
+    st.write(
+        "- Provider data can be delayed, missing, revised or subject to changing terms.\\n"
+        "- Paper trades live only in the current Streamlit session and may reset.\\n"
+        "- No real broker orders, currency conversion, fees, taxes, slippage or market impact are modeled.\\n"
+        "- Historical tests do not guarantee future accuracy or profitability."
     )
