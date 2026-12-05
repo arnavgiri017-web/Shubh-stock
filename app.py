@@ -1,4 +1,4 @@
-"""Streamlit Cloud entrypoint for the maintained Shubh Stocks V3 app.
+"""Streamlit Cloud entrypoint for the maintained Shubh Stocks V4 app.
 
 Use runpy rather than a normal import: Streamlit reruns this entrypoint after
 widget interactions, while Python caches imported modules. run_path executes
