@@ -191,6 +191,29 @@ st.markdown(
       .block-container {padding-top:.8rem;}
     }
 
+
+    /* Dashboard refresh: stronger hierarchy inspired by the approved V4 mockup. */
+    .hero-title {font-size:clamp(2rem,4vw,3.35rem);font-weight:900;letter-spacing:-.055em;line-height:1.02;color:#f4fbf7;margin:.25rem 0 .35rem;}
+    .hero-title span {color:#61e6a8;}
+    .hero-tagline {color:#80e5b5;font-size:.72rem;font-weight:850;letter-spacing:.23em;margin-bottom:.45rem;}
+    .market-card {border:1px solid #203a34;border-radius:13px;padding:13px 15px;background:linear-gradient(135deg,rgba(16,32,29,.95),rgba(9,19,21,.95));min-height:90px;}
+    .market-name {font-size:.76rem;font-weight:800;color:#dcebe3;letter-spacing:.04em;}
+    .market-value {font-size:1.23rem;font-weight:850;color:#f1fbf5;margin-top:5px;}
+    .market-change {font-size:.75rem;font-weight:750;margin-top:1px;}
+    .dashboard-card {height:100%;border:1px solid rgba(72,111,98,.36);border-radius:14px;padding:15px 16px;background:linear-gradient(145deg,rgba(15,29,28,.96),rgba(9,18,20,.96));}
+    .dashboard-card-title {font-size:.88rem;font-weight:800;color:#eaf7ef;margin-bottom:10px;}
+    .dashboard-card-kicker {font-size:.64rem;letter-spacing:.18em;font-weight:850;color:#79dcae;margin-bottom:7px;}
+    .dashboard-card-copy {font-size:.82rem;color:#b8cbc1;line-height:1.5;}
+    .dashboard-number {font-size:1.55rem;font-weight:900;color:#80edb8;letter-spacing:-.035em;}
+    .dashboard-divider {height:1px;background:#203530;margin:9px 0;}
+    .stApp [data-testid="stMetric"] {transition:border-color .15s ease, transform .15s ease;}
+    .stApp [data-testid="stMetric"]:hover {border-color:rgba(105,220,164,.55);}
+    @media (max-width:700px) {
+      .hero-tagline {font-size:.62rem;letter-spacing:.15em;}
+      .market-card {min-height:78px;padding:10px;}
+      .market-value {font-size:1.02rem;}
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
@@ -224,6 +247,50 @@ def cached_load(symbol, period, interval):
 @st.cache_data(ttl=86400, show_spinner=False)
 def cached_company_logo(symbol):
     return get_company_logo(symbol)
+
+@st.cache_data(ttl=900, show_spinner=False)
+def cached_market_index(ticker):
+    """Fetch a real provider-sourced index snapshot; never substitute demo prices."""
+    try:
+        import yfinance as yf
+        data = yf.Ticker(ticker).history(period="5d", interval="1d", auto_adjust=True)
+        if data is None or data.empty or "Close" not in data.columns:
+            return None, None
+        close = pd.to_numeric(data["Close"], errors="coerce").dropna()
+        if close.empty:
+            return None, None
+        latest_value = float(close.iloc[-1])
+        previous_value = float(close.iloc[-2]) if len(close) > 1 else latest_value
+        change_pct = ((latest_value / previous_value) - 1) * 100 if previous_value else 0.0
+        return latest_value, change_pct
+    except Exception:
+        return None, None
+
+
+def render_market_strip():
+    """Compact live-market context. Missing provider data is shown as unavailable."""
+    indices = [
+        ("NIFTY 50", "^NSEI"),
+        ("SENSEX", "^BSESN"),
+        ("S&P 500", "^GSPC"),
+    ]
+    cols = st.columns(3, gap="small")
+    for col, (label, ticker) in zip(cols, indices):
+        value, change_pct = cached_market_index(ticker)
+        with col:
+            if value is None:
+                st.markdown(
+                    f'<div class="market-card"><div class="market-name">{label}</div><div class="market-value">—</div><div class="market-change" style="color:#91a79d">Data unavailable</div></div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                positive = change_pct >= 0
+                sign = "+" if positive else ""
+                color = "#68e5a6" if positive else "#ff7b89"
+                st.markdown(
+                    f'<div class="market-card"><div class="market-name">{label}</div><div class="market-value">{value:,.2f}</div><div class="market-change" style="color:{color}">{sign}{change_pct:.2f}% · previous close</div></div>',
+                    unsafe_allow_html=True,
+                )
 
 
 # ---------------------------------------------------------
@@ -358,6 +425,9 @@ with head_right:
 
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     st.caption(f"DATA · {data_source} · {interval} bars")
+
+st.markdown('<p class="section-kicker">Market pulse · previous close</p>', unsafe_allow_html=True)
+render_market_strip()
 
 if data_source == "demo":
     st.warning("DEMO DATA MODE — prices are synthetic and must not be used for investment decisions.")
@@ -718,8 +788,50 @@ def render_paper():
 
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
+
+def render_home_summary():
+    """Three compact dashboard cards beneath the main chart."""
+    st.markdown("---")
+    tech_col, insight_col, paper_col = st.columns([1.05, 1.05, 1.0], gap="medium")
+
+    with tech_col:
+        st.markdown('<div class="dashboard-card"><div class="dashboard-card-kicker">TECHNICAL SUMMARY</div><div class="dashboard-card-title">Indicator snapshot</div></div>', unsafe_allow_html=True)
+        values = []
+        for label, key in [("SMA 20", "SMA20"), ("SMA 50", "SMA50"), ("SMA 200", "SMA200"), ("RSI (14)", "RSI14"), ("MACD", "MACD")]:
+            value = latest.get(key, np.nan)
+            values.append({"Indicator": label, "Latest": f"{value:,.2f}" if pd.notna(value) else "—"})
+        st.dataframe(pd.DataFrame(values), hide_index=True, use_container_width=True, height=210)
+        st.button("Open full analysis →", key="home_open_analysis", use_container_width=True,
+                  on_click=lambda: st.session_state.update({"workspace": "Stock Analysis"}))
+
+    with insight_col:
+        st.markdown('<div class="dashboard-card"><div class="dashboard-card-kicker">KEY INSIGHTS</div><div class="dashboard-card-title">What the indicators show</div></div>', unsafe_allow_html=True)
+        evidence = summary.get("evidence", [])[:4]
+        if evidence:
+            for item in evidence:
+                st.markdown(f'<div class="dashboard-card-copy">🟢 {item}</div><div class="dashboard-divider"></div>', unsafe_allow_html=True)
+        else:
+            st.caption("More historical data is needed to build an indicator summary.")
+        st.caption("Historical signals describe past data; they are not predictions.")
+
+    with paper_col:
+        account_code = "INR" if currency == "₹" else "USD"
+        snapshot = account_snapshot(st.session_state, account_code)
+        symbol_cash = "₹" if account_code == "INR" else "$"
+        st.markdown('<div class="dashboard-card"><div class="dashboard-card-kicker">PAPER TRADING</div><div class="dashboard-card-title">Virtual portfolio</div></div>', unsafe_allow_html=True)
+        st.caption("Virtual cash")
+        st.markdown(f'<div class="dashboard-number">{symbol_cash}{snapshot["cash"]:,.2f}</div>', unsafe_allow_html=True)
+        st.markdown('<div class="dashboard-divider"></div>', unsafe_allow_html=True)
+        p1, p2 = st.columns(2)
+        p1.metric("Open positions", snapshot["position_count"])
+        p2.metric("Unrealized P/L", f'{symbol_cash}{snapshot["unrealized_pnl"]:,.2f}')
+        st.button("Open paper trading →", key="home_open_paper", type="primary", use_container_width=True,
+                  on_click=lambda: st.session_state.update({"workspace": "Paper Trading"}))
+
+
 if page == "Chart Playground":
     render_chart_playground(df)
+    render_home_summary()
 elif page == "AI Technical Analyst":
     render_analyst()
     st.markdown("---")
