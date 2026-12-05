@@ -401,8 +401,8 @@ with head_left:
         <div class="brand">
           <div class="brand-mark" aria-label="Shubh Stocks rising chart mark"></div>
           <div>
-            <div class="brand-title">SHUBH STOCKS</div>
-            <div class="brand-sub">TECHNICAL INTELLIGENCE · PAPER TRADING</div>
+            <div class="hero-title">SHUBH <span>STOCKS</span></div>
+            <div class="hero-tagline">TECHNICAL INTELLIGENCE · PAPER TRADING</div>
           </div>
         </div>
         """,
