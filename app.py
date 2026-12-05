@@ -7,5 +7,5 @@ the app on every rerun so the page cannot disappear after the first render.
 from pathlib import Path
 import runpy
 
-APP_FILE = Path(__file__).with_name("Shubh_Stocks_app_redesign_v3.py")
+APP_FILE = Path(__file__).with_name("Shubh_Stocks_app_redesign_v4.py")
 runpy.run_path(str(APP_FILE), run_name="__main__")
