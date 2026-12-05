@@ -1,7 +1,11 @@
-"""Compatibility entrypoint: route older Streamlit deployments to V3.
+"""Streamlit Cloud entrypoint for the maintained Shubh Stocks V3 app.
 
-Some Streamlit Cloud apps may still be configured to launch a legacy V2
-filename. Keep those paths working, but execute the maintained V3 app.
+Use runpy rather than a normal import: Streamlit reruns this entrypoint after
+widget interactions, while Python caches imported modules. run_path executes
+the app on every rerun so the page cannot disappear after the first render.
 """
+from pathlib import Path
+import runpy
 
-import Shubh_Stocks_app_redesign_v3  # noqa: F401
+APP_FILE = Path(__file__).with_name("Shubh_Stocks_app_redesign_v3.py")
+runpy.run_path(str(APP_FILE), run_name="__main__")
