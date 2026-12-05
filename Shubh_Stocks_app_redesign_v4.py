@@ -214,6 +214,41 @@ st.markdown(
       .market-value {font-size:1.02rem;}
     }
 
+
+    /* Mobile-first layout: stack dashboard panels and prevent sideways scrolling. */
+    @media (max-width: 768px) {
+      .block-container {
+        padding: .65rem .65rem 2rem !important;
+        max-width: 100% !important;
+      }
+      [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: .7rem !important;
+      }
+      [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+      }
+      .hero-title { font-size: 2rem !important; line-height: 1.05 !important; }
+      .hero-tagline { font-size: .58rem !important; letter-spacing: .12em !important; }
+      .brand { gap: 9px !important; }
+      .brand-mark { width: 40px !important; height: 40px !important; }
+      .workspace-ribbon { padding: 10px 12px !important; margin-bottom: 12px !important; }
+      .market-card { min-height: 0 !important; padding: 11px 13px !important; }
+      .market-value { font-size: 1.12rem !important; }
+      .stock-identity { padding: 12px !important; }
+      [data-testid="stMetric"] { min-height: 0 !important; padding: 11px 12px !important; }
+      [data-testid="stMetricValue"] { font-size: 1.25rem !important; }
+      [data-testid="stPlotlyChart"], .js-plotly-plot, .plot-container, .svg-container {
+        max-width: 100% !important;
+      }
+      [data-testid="stDataFrame"] { max-width: 100% !important; overflow-x: auto !important; }
+      .stButton button, .stDownloadButton button { width: 100% !important; }
+      html, body, [data-testid="stAppViewContainer"] { overflow-x: hidden !important; }
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
