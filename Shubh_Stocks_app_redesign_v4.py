@@ -415,6 +415,26 @@ if df is None or df.empty:
         '<div class="brand"><div class="brand-mark" aria-label="Shubh Stocks rising chart mark"></div><div><div class="brand-title">SHUBH STOCKS</div><div class="brand-sub">YOUR MARKET WORKSPACE</div></div></div>',
         unsafe_allow_html=True,
     )
+    if page == "Stock Search":
+        st.title("Stock Search")
+        st.caption("Search by company name or ticker. The chart will appear after valid market data loads.")
+        failed_market = st.selectbox(
+            "Choose market", ["India (NSE)", "US (NASDAQ / NYSE)"],
+            index=0 if market.startswith("India") else 1,
+            key="stock_search_market",
+        )
+        failed_query = st.text_input(
+            "Company name or ticker", placeholder="Try Reliance, TCS, INFY, AAPL, MSFT…",
+            key="stock_search_query",
+        )
+        if st.button("Search stock", type="primary", use_container_width=True, key="stock_search_submit"):
+            if not failed_query.strip():
+                st.warning("Enter a company name or ticker first.")
+            else:
+                st.session_state["pending_stock_search"] = {
+                    "market": failed_market, "query": failed_query.strip()
+                }
+                st.rerun()
     st.error(data_note or "No price data was returned. Check the symbol and data-provider connection.")
     st.info("Try an exchange ticker such as RELIANCE.NS, TCS.NS, AAPL or MSFT.")
     st.stop()
