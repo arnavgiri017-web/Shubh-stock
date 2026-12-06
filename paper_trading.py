@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 import math
 
-STARTING_CASH = 1_000_000.0
+STARTING_CASH = 100_000.0
 CURRENCIES = ("INR", "USD")
 
 
@@ -26,11 +26,11 @@ def ensure_paper_state(state) -> None:
             legacy_cash = STARTING_CASH
         if not math.isfinite(legacy_cash) or legacy_cash < 0:
             legacy_cash = STARTING_CASH
-        state["cash_by_currency"] = {"INR": legacy_cash, "USD": STARTING_CASH}
+        state["cash_by_currency"] = {"INR": legacy_cash, "USD": 0.0}
     else:
         balances = dict(state["cash_by_currency"])
         for code in CURRENCIES:
-            value = balances.get(code, STARTING_CASH)
+            value = balances.get(code, STARTING_CASH if code == "INR" else 0.0)
             try:
                 value = float(value)
             except (TypeError, ValueError):
@@ -65,7 +65,7 @@ def account_snapshot(state, currency_code: str) -> dict:
 
 
 def execute_paper_order(state, symbol: str, side: str, quantity: int, price: float,
-                        currency_code: str | None = None) -> tuple[bool, str]:
+                        currency_code: str | None = None, reason: str = "", horizon: str = "Not specified") -> tuple[bool, str]:
     """Validate and record a simulated buy/sell. Returns (success, message)."""
     ensure_paper_state(state)
     ticker = str(symbol or "").strip().upper()
@@ -121,12 +121,36 @@ def execute_paper_order(state, symbol: str, side: str, quantity: int, price: flo
         "Time": datetime.now().astimezone().isoformat(timespec="seconds"),
         "Symbol": ticker, "Currency": code, "Side": action, "Qty": qty,
         "Price": execution_price, "Value": value, "Realized P/L": realised,
+        "Reason": str(reason).strip()[:240], "Time horizon": str(horizon)[:40],
     })
     state["trades"] = trades
     return True, f"Simulated {action.lower()} recorded in the {code} account."
 
 
 def reset_paper_accounts(state) -> None:
-    state["cash_by_currency"] = {code: STARTING_CASH for code in CURRENCIES}
+    state["cash_by_currency"] = {"INR": STARTING_CASH, "USD": 0.0}
     state["positions"] = {}
     state["trades"] = []
+
+ 
+def trade_reflection(state, symbol: str, side: str, quantity: int, price: float,
+                     currency_code: str, reason: str = "") -> list[str]:
+    """Return educational portfolio checks; never recommends a trade."""
+    ensure_paper_state(state)
+    notes = []
+    code = "INR" if currency_code == "INR" else "USD"
+    value = max(0, int(quantity)) * max(0.0, float(price))
+    account = account_snapshot(state, code)
+    portfolio_value = max(account["portfolio_value"], 1.0)
+    exposure = value / portfolio_value * 100
+    if exposure >= 25:
+        notes.append(f"Concentration check: this order is about {exposure:.1f}% of the current {code} portfolio value. Consider how much depends on one company.")
+    elif exposure >= 10:
+        notes.append(f"Position-size check: this order is about {exposure:.1f}% of the current {code} portfolio value.")
+    if not str(reason).strip():
+        notes.append("Reflection check: add one sentence explaining why you chose this trade and what would make you review that idea.")
+    if str(side).upper() == "SELL":
+        notes.append("Decision check: record whether this sale follows your original plan or is a reaction to a short-term price move.")
+    if not notes:
+        notes.append("Good practice: keep a written reason and review the decision later, separately from whether the price went up or down.")
+    return notes
