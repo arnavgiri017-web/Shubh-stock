@@ -259,9 +259,16 @@ st.markdown(
 # SESSION STATE
 # ---------------------------------------------------------
 ensure_paper_state(st.session_state)
+# Apply a search submitted from the dedicated Stock Search page before sidebar widgets initialize.
+pending_search = st.session_state.pop("pending_stock_search", None)
+if pending_search:
+    pending_market = pending_search.get("market", "India (NSE)")
+    pending_key = "india" if pending_market.startswith("India") else "us"
+    st.session_state["market_selection"] = pending_market
+    st.session_state[f"symbol_input_{pending_key}"] = pending_search.get("query", "")
 if "workspace" not in st.session_state:
     st.session_state.workspace = "Home"
-elif st.session_state.workspace not in {"Home", "Stock Analysis", "Paper Trading", "More tools"}:
+elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"}:
     st.session_state.workspace = "Home"
 
 
@@ -349,7 +356,7 @@ with st.sidebar:
 
     page = st.radio(
         "Workspace",
-        ["Home", "Stock Analysis", "Paper Trading", "More tools"],
+        ["Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"],
         key="workspace",
         label_visibility="collapsed",
     )
@@ -857,6 +864,89 @@ def render_paper():
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
 
+def render_stock_search():
+    st.markdown('<p class="section-kicker">DISCOVER · SELECT · ANALYSE</p>', unsafe_allow_html=True)
+    st.title("Stock Search")
+    st.caption("Search by company name or ticker, then open its dedicated chart and practice-trading panel.")
+    search_market = st.selectbox(
+        "Choose market",
+        ["India (NSE)", "US (NASDAQ / NYSE)"],
+        index=0 if market.startswith("India") else 1,
+        key="stock_search_market",
+    )
+    search_query = st.text_input(
+        "Company name or ticker",
+        value="",
+        placeholder="Try Reliance, TCS, INFY, AAPL, MSFT…",
+        key="stock_search_query",
+    )
+    if st.button("Search stock", type="primary", use_container_width=True, key="stock_search_submit"):
+        if not search_query.strip():
+            st.warning("Enter a company name or ticker first.")
+        else:
+            st.session_state["pending_stock_search"] = {
+                "market": search_market, "query": search_query.strip()
+            }
+            st.rerun()
+
+    st.markdown("---")
+    st.markdown("### Selected stock")
+    st.markdown(
+        f'<div class="stock-identity"><div class="section-kicker">CURRENTLY OPEN</div>'
+        f'<div style="font-size:1.3rem;font-weight:850;color:#f0fbf5">{symbol}</div>'
+        f'<div style="font-size:.76rem;color:#8eaaa0;margin-top:4px">Latest available price · {data_source}</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.metric("Latest reference price", money(float(latest["Close"]), currency), f"{change:+.2f}%")
+    render_chart_playground(df, key_prefix="stock_search_chart")
+
+    st.markdown("### Technical snapshot")
+    snap_cols = st.columns(4)
+    for col, (label, key) in zip(snap_cols, [
+        ("RSI (14)", "RSI14"), ("SMA 20", "SMA20"),
+        ("SMA 50", "SMA50"), ("MACD", "MACD")
+    ]):
+        val = latest.get(key, np.nan)
+        col.metric(label, f"{float(val):,.2f}" if pd.notna(val) else "—")
+    with st.expander("Risk overview"):
+        st.metric("Annualized volatility", f"{risk['volatility']:.1f}%")
+        st.metric("Maximum drawdown", f"{risk.get('max_drawdown', 0):.1f}%")
+        st.caption("Historical risk measures describe the selected data period; they are not forecasts.")
+
+    st.markdown("### Paper trade this stock")
+    st.caption("Virtual funds only. These buttons do not send orders to a broker.")
+    left, right = st.columns(2)
+    with left:
+        order_qty = st.number_input("Quantity", min_value=1, max_value=1_000_000, value=1, step=1, key="search_order_qty")
+        order_reason = st.text_input("Reason for practice trade", max_chars=180, key="search_order_reason")
+        order_horizon = st.selectbox("Holding period", ["Intraday", "A few days", "A few weeks", "A few months", "Longer term"], key="search_order_horizon")
+    with right:
+        order_value = int(order_qty) * float(latest["Close"])
+        st.metric("Estimated order value", money(order_value, currency))
+        st.caption("Uses the latest loaded closing price as a simulated reference.")
+        st.warning("Check the virtual cash and quantity before recording a practice order.")
+    buy_col, sell_col = st.columns(2)
+    account_code = "INR" if currency == "₹" else "USD"
+    for col, side in ((buy_col, "Buy"), (sell_col, "Sell")):
+        with col:
+            if st.button(f"{side.upper()} · PAPER", type="primary" if side == "Buy" else "secondary",
+                         use_container_width=True, key=f"search_{side.lower()}_paper"):
+                ok, message = execute_paper_order(
+                    st.session_state, symbol, side, int(order_qty), float(latest["Close"]),
+                    account_code, reason=order_reason, horizon=order_horizon
+                )
+                if ok:
+                    st.session_state["paper_flash_message"] = message
+                    st.session_state["paper_coach_notes"] = trade_reflection(
+                        st.session_state, symbol, side, int(order_qty),
+                        float(latest["Close"]), account_code, order_reason
+                    )
+                    st.success(message)
+                else:
+                    st.error(message)
+    st.caption("Your practice orders are recorded in the Paper Trading journal for this session.")
+
+
 def render_home_summary():
     """Three compact dashboard cards beneath the main chart."""
     st.markdown("---")
@@ -897,7 +987,9 @@ def render_home_summary():
                   on_click=lambda: st.session_state.update({"workspace": "Paper Trading"}))
 
 
-if page == "Chart Playground":
+if page == "Stock Search":
+    render_stock_search()
+elif page == "Chart Playground":
     render_chart_playground(df)
     render_home_summary()
 elif page == "AI Technical Analyst":
