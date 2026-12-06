@@ -366,13 +366,19 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown('<p class="section-kicker">Find a stock</p>', unsafe_allow_html=True)
-    market = st.selectbox("Market", ["India (NSE)", "US (NASDAQ / NYSE)"])
-    default_symbol = "RELIANCE.NS" if market.startswith("India") else "AAPL"
+    market = st.selectbox(
+        "Market",
+        ["India (NSE)", "US (NASDAQ / NYSE)"],
+        key="market_selection",
+    )
+    market_key = "india" if market.startswith("India") else "us"
+    default_symbol = "RELIANCE.NS" if market_key == "india" else "AAPL"
     symbol = st.text_input(
         "Company name or ticker",
         value=default_symbol,
+        key=f"symbol_input_{market_key}",
         placeholder="e.g. Reliance, TCS, AAPL",
-        help="Search by company name or ticker. Examples: Reliance, TCS, INFY, AAPL, MSFT",
+        help="Search by company name or ticker. India tickers without an exchange suffix default to NSE.",
     ).strip()
 
     with st.expander("Advanced data settings", expanded=False):
@@ -448,7 +454,7 @@ with head_left:
         f"""
         <div class="workspace-ribbon">
           <div><div class="ribbon-label">MARKET WORKSPACE</div><div class="ribbon-value">{'INDIA · NSE / BSE' if market.startswith('India') else 'UNITED STATES · NYSE / NASDAQ'}</div></div>
-          <div class="ribbon-status">● DATA CONNECTED · {data_source.upper()}</div>
+          <div class="ribbon-status">{'● DEMO MODE · SYNTHETIC DATA' if data_source == 'demo' else '● PROVIDER DATA · ' + data_source.upper()}</div>
         </div>
         """,
         unsafe_allow_html=True,
