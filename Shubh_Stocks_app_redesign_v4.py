@@ -910,7 +910,7 @@ def render_stock_search():
         col.metric(label, f"{float(val):,.2f}" if pd.notna(val) else "—")
     with st.expander("Risk overview"):
         st.metric("Annualized volatility", f"{risk['volatility']:.1f}%")
-        st.metric("Maximum drawdown", f"{risk.get('max_drawdown', 0):.1f}%")
+        st.metric("Maximum drawdown", f"{risk.get('Drawdown', 0):.1f}%")
         st.caption("Historical risk measures describe the selected data period; they are not forecasts.")
 
     st.markdown("### Paper trade this stock")
