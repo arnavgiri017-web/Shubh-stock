@@ -119,9 +119,13 @@ def resolve_symbol(symbol_or_name: str, market: str = None) -> str:
     if "." in cleaned:
         return cleaned
 
-    # Short, uppercase ticker input (AAPL, TCS, BRK-B) is treated as a ticker.
-    # Normal title/lowercase text such as "Apple" still goes through company search.
+    # Short, uppercase ticker input is treated as a ticker. In the India
+    # workspace, unqualified symbols default to NSE so common inputs such as
+    # TCS, INFY and SBIN resolve to valid Yahoo Finance symbols.
+    # In the US workspace, the entered ticker is preserved unchanged.
     if len(cleaned) <= 5 and raw.strip().isupper() and re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,9}", cleaned):
+        if market and str(market).lower().startswith("india"):
+            return cleaned if cleaned.endswith((".NS", ".BO")) else f"{cleaned}.NS"
         return cleaned
 
     if market:
