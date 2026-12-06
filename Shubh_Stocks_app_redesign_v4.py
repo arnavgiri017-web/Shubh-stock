@@ -7,7 +7,7 @@ from data_provider_updated import load_stock_data, resolve_symbol, get_company_l
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
-from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts
+from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts, trade_reflection
 
 
 # ---------------------------------------------------------
@@ -756,73 +756,95 @@ def render_risk():
 
 
 def render_paper():
-    st.subheader("Paper trading desk")
-    st.caption("Practice with virtual funds only. INR and USD accounts are separate; no broker orders are sent.")
+    st.subheader("Paper trading")
+    st.caption("A learning simulator inspired by StockSaathi's beginner-first workflow. Virtual funds only — no broker orders.")
     account_code = "INR" if currency == "₹" else "USD"
     snapshot = account_snapshot(st.session_state, account_code)
 
+    st.markdown("#### Portfolio overview")
     a, b, c, d = st.columns(4)
-    a.metric(f"Virtual cash ({account_code})", money(snapshot["cash"], currency))
-    b.metric("Open positions", snapshot["position_count"])
+    a.metric("Available cash", money(snapshot["cash"], currency))
+    b.metric("Invested value", money(snapshot["market_value"], currency))
     c.metric("Unrealized P/L", money(snapshot["unrealized_pnl"], currency))
-    d.metric("Portfolio value", money(snapshot["portfolio_value"], currency))
+    d.metric("Total portfolio", money(snapshot["portfolio_value"], currency))
 
-    with st.expander("Both virtual account balances"):
+    with st.expander("Wallet details · India and US"):
         inr = account_snapshot(st.session_state, "INR")
         usd = account_snapshot(st.session_state, "USD")
         x, y = st.columns(2)
-        x.metric("India account cash", f"₹{inr['cash']:,.2f}")
-        y.metric("US account cash", f"${usd['cash']:,.2f}")
-        st.caption("The accounts never convert or borrow cash from each other.")
+        x.metric("India virtual cash", f"₹{inr['cash']:,.2f}")
+        y.metric("US virtual cash", f"${usd['cash']:,.2f}")
+        st.caption("The ₹1,00,000 starting wallet is allocated to the India account. The US account starts at $0; no automatic currency conversion is assumed.")
 
-    st.markdown("#### Simulated order")
-    order_col, detail_col = st.columns([1, 1.3])
+    st.markdown("#### Place a practice order")
+    order_col, detail_col = st.columns([1, 1.15])
     with order_col:
-        side = st.radio("Order side", ["Buy", "Sell"], horizontal=True, key="paper_order_side")
+        side = st.radio("Order type", ["Buy", "Sell"], horizontal=True, key="paper_order_side")
         qty = st.number_input("Quantity", min_value=1, max_value=1_000_000, value=1, step=1, key="paper_order_qty")
         execution_price = float(latest["Close"])
         st.write(f"Reference price: **{money(execution_price, currency)}**")
         order_total = int(qty) * execution_price
         st.caption(f"Estimated order value: {money(order_total, currency)}")
-        st.caption(f"Order will use the {account_code} virtual account.")
-        submit = st.button(f"Simulate {side.lower()} order", type="primary", use_container_width=True)
+        reason = st.text_area("Why are you making this trade?", max_chars=240, placeholder="Write your own reasoning — this helps you review the decision later.", key="paper_trade_reason")
+        horizon = st.selectbox("Intended holding period", ["Intraday", "A few days", "A few weeks", "A few months", "Longer term", "Not specified"], key="paper_trade_horizon")
+        submit = st.button(f"Record practice {side.lower()}", type="primary", use_container_width=True)
     with detail_col:
-        st.info("The reference price is the latest loaded close, not a live execution quote. Trades remain in this Streamlit session and may reset when the session ends.")
-        st.caption("Brokerage, taxes, slippage and market impact are not simulated.")
+        st.info("Orders use the latest loaded closing price as a simulated reference, not a guaranteed live fill.")
+        st.markdown("**Before confirming**")
+        st.write("• Check the estimated order value.\n• Keep a written reason for the decision.\n• Review position concentration.")
+        st.caption("Brokerage, taxes, slippage, market impact and FX conversion are not simulated.")
+        st.warning("Paper trades are currently stored in this Streamlit session. Permanent, private saving requires a database and user sign-in; it is not enabled yet.")
 
     if submit:
-        ok, message = execute_paper_order(st.session_state, symbol, side, int(qty), execution_price, account_code)
+        ok, message = execute_paper_order(
+            st.session_state, symbol, side, int(qty), execution_price, account_code,
+            reason=reason, horizon=horizon
+        )
         if ok:
             st.success(message)
+            for note in trade_reflection(st.session_state, symbol, side, int(qty), execution_price, account_code, reason):
+                st.info(note)
             st.rerun()
         else:
             st.error(message)
 
     snapshot = account_snapshot(st.session_state, account_code)
+    st.markdown("#### Open positions")
     if snapshot["positions"]:
-        st.markdown("#### Open positions")
         rows = []
         for held_symbol, pos in snapshot["positions"].items():
             last_price = float(pos.get("last_price", pos["avg_price"]))
             avg_price = float(pos["avg_price"])
+            qty_held = int(pos["qty"])
+            pnl = (last_price - avg_price) * qty_held
             rows.append({
-                "Symbol": held_symbol, "Currency": account_code, "Quantity": int(pos["qty"]),
-                "Average price": avg_price, "Last price": last_price,
-                "Market value": int(pos["qty"]) * last_price,
-                "Unrealized P/L": (last_price - avg_price) * int(pos["qty"]),
+                "Symbol": held_symbol, "Quantity": qty_held,
+                "Average price": avg_price, "Reference price": last_price,
+                "Market value": qty_held * last_price,
+                "Unrealized P/L": pnl,
+                "Return %": ((last_price / avg_price) - 1) * 100 if avg_price else 0,
             })
         st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
     else:
-        st.info(f"No open positions in the {account_code} paper account yet.")
+        st.info("Your portfolio is empty. Your first practice position will appear here.")
 
     trades = [t for t in st.session_state.trades if t.get("Currency") == account_code]
+    st.markdown("#### Trade journal")
     if trades:
-        st.markdown("#### Trade history")
         st.dataframe(pd.DataFrame(trades[::-1]), hide_index=True, use_container_width=True)
+        reasons = [t for t in trades if t.get("Reason")]
+        if reasons:
+            with st.expander("Review your trade decisions"):
+                for trade in reasons[:10]:
+                    st.markdown(f"**{trade['Time']} · {trade['Symbol']} · {trade['Side']}**")
+                    st.write(trade["Reason"])
+                    st.caption(f"Holding period: {trade.get('Time horizon', 'Not specified')}")
+    else:
+        st.caption("Your completed practice orders and written reasoning will be collected here.")
 
-    with st.expander("Reset both paper accounts"):
-        st.warning("This clears both virtual balances, all open positions and the complete trade history.")
-        if st.button("Confirm reset both accounts", key="confirm_reset_paper"):
+    with st.expander("Reset paper portfolio"):
+        st.warning("Resetting clears both virtual balances, open positions and the full trade journal.")
+        if st.button("Confirm reset", key="confirm_reset_paper"):
             reset_paper_accounts(st.session_state)
             st.rerun()
 
