@@ -758,6 +758,10 @@ def render_risk():
 def render_paper():
     st.subheader("Paper trading")
     st.caption("A learning simulator inspired by StockSaathi's beginner-first workflow. Virtual funds only — no broker orders.")
+    if st.session_state.get("paper_flash_message"):
+        st.success(st.session_state.pop("paper_flash_message"))
+    for saved_note in st.session_state.pop("paper_coach_notes", []):
+        st.info(saved_note)
     account_code = "INR" if currency == "₹" else "USD"
     snapshot = account_snapshot(st.session_state, account_code)
 
@@ -801,9 +805,10 @@ def render_paper():
             reason=reason, horizon=horizon
         )
         if ok:
-            st.success(message)
-            for note in trade_reflection(st.session_state, symbol, side, int(qty), execution_price, account_code, reason):
-                st.info(note)
+            st.session_state["paper_flash_message"] = message
+            st.session_state["paper_coach_notes"] = trade_reflection(
+                st.session_state, symbol, side, int(qty), execution_price, account_code, reason
+            )
             st.rerun()
         else:
             st.error(message)
