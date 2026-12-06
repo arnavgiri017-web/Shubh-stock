@@ -42,6 +42,18 @@ def ensure_paper_state(state) -> None:
     if "trades" not in state or not isinstance(state["trades"], list):
         state["trades"] = []
 
+    # One-time migration from the previous default ₹10,00,000 wallet.
+    # Preserve any account that already has positions or a trade journal.
+    if state.get("paper_wallet_version") != 2:
+        if not state["positions"] and not state["trades"]:
+            balances = dict(state["cash_by_currency"])
+            if float(balances.get("INR", 0.0)) == 1_000_000.0:
+                balances["INR"] = STARTING_CASH
+            if float(balances.get("USD", 0.0)) == 1_000_000.0:
+                balances["USD"] = 0.0
+            state["cash_by_currency"] = balances
+        state["paper_wallet_version"] = 2
+
 
 def account_snapshot(state, currency_code: str) -> dict:
     ensure_paper_state(state)
@@ -131,8 +143,9 @@ def reset_paper_accounts(state) -> None:
     state["cash_by_currency"] = {"INR": STARTING_CASH, "USD": 0.0}
     state["positions"] = {}
     state["trades"] = []
+    state["paper_wallet_version"] = 2
 
- 
+
 def trade_reflection(state, symbol: str, side: str, quantity: int, price: float,
                      currency_code: str, reason: str = "") -> list[str]:
     """Return educational portfolio checks; never recommends a trade."""
