@@ -14,7 +14,7 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-streamlit run Shubh_Stocks_app_redesign_v3.py
+streamlit run app.py
 ```
 
 Open the local URL Streamlit prints (usually http://localhost:8501).
