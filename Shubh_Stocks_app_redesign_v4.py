@@ -266,10 +266,15 @@ if pending_search:
     pending_key = "india" if pending_market.startswith("India") else "us"
     st.session_state["market_selection"] = pending_market
     st.session_state[f"symbol_input_{pending_key}"] = pending_search.get("query", "")
-if "workspace" not in st.session_state:
-    st.session_state.workspace = "Home"
+    st.session_state["stock_search_selected"] = True
+# Give every fresh deployment a clear search-first landing page once.
+if not st.session_state.get("workspace_v4_defaulted", False):
+    st.session_state.workspace = "Stock Search"
+    st.session_state.workspace_v4_defaulted = True
+elif "workspace" not in st.session_state:
+    st.session_state.workspace = "Stock Search"
 elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"}:
-    st.session_state.workspace = "Home"
+    st.session_state.workspace = "Stock Search"
 
 
 def money(value, currency):
@@ -908,6 +913,14 @@ def render_stock_search():
                 "market": search_market, "query": search_query.strip()
             }
             st.rerun()
+
+    # Keep the first screen focused: do not show a default stock chart before a search.
+    if not st.session_state.get("stock_search_selected", False):
+        st.markdown("---")
+        st.markdown("### Start with a stock")
+        st.info("Search a company name or ticker above. Its chart, technical indicators and paper-trading controls will appear here.")
+        st.caption("Examples: Reliance Industries · TCS · Infosys · Apple · Microsoft")
+        return
 
     st.markdown("---")
     st.markdown("### Selected stock")
