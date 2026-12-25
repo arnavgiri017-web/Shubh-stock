@@ -26,11 +26,11 @@ def ensure_paper_state(state) -> None:
             legacy_cash = STARTING_CASH
         if not math.isfinite(legacy_cash) or legacy_cash < 0:
             legacy_cash = STARTING_CASH
-        state["cash_by_currency"] = {"INR": legacy_cash, "USD": 0.0}
+        state["cash_by_currency"] = {"INR": legacy_cash, "USD": STARTING_CASH}
     else:
         balances = dict(state["cash_by_currency"])
         for code in CURRENCIES:
-            value = balances.get(code, STARTING_CASH if code == "INR" else 0.0)
+            value = balances.get(code, STARTING_CASH)
             try:
                 value = float(value)
             except (TypeError, ValueError):
@@ -50,7 +50,7 @@ def ensure_paper_state(state) -> None:
             if float(balances.get("INR", 0.0)) == 1_000_000.0:
                 balances["INR"] = STARTING_CASH
             if float(balances.get("USD", 0.0)) == 1_000_000.0:
-                balances["USD"] = 0.0
+                balances["USD"] = STARTING_CASH
             state["cash_by_currency"] = balances
         state["paper_wallet_version"] = 2
 
@@ -140,7 +140,7 @@ def execute_paper_order(state, symbol: str, side: str, quantity: int, price: flo
 
 
 def reset_paper_accounts(state) -> None:
-    state["cash_by_currency"] = {"INR": STARTING_CASH, "USD": 0.0}
+    state["cash_by_currency"] = {"INR": STARTING_CASH, "USD": STARTING_CASH}
     state["positions"] = {}
     state["trades"] = []
     state["paper_wallet_version"] = 2
