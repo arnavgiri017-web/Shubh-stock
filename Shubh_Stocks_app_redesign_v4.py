@@ -8,6 +8,7 @@ from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
 from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts, trade_reflection
+from news_ui import render_news_desk
 
 
 # ---------------------------------------------------------
@@ -497,7 +498,7 @@ with st.sidebar:
     if page == "More tools":
         page = st.selectbox(
             "More tools",
-            ["Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
+            ["News Desk", "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
             key="advanced_workspace",
         )
     elif page == "Home":
@@ -1167,6 +1168,8 @@ elif page == "Today's Market Analyst":
     render_today_analyst(symbol, currency=currency)
 elif page == "Paper Trading":
     render_paper()
+elif page == "News Desk":
+    render_news_desk(market, symbol)
 elif page == "Data & Setup":
     st.subheader("Data coverage & setup")
     st.write(
