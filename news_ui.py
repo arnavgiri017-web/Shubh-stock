@@ -66,7 +66,7 @@ def render_news_desk(market: str, symbol: str = "") -> None:
         with st.container(border=True):
             top = st.columns([4, 1])
             with top[0]:
-                st.markdown(f'**{article["title"]}**')
+                st.text(article["title"])
                 st.caption(f'{article["source"]} · {article["published_utc"] or "Time unavailable"} UTC')
             with top[1]:
                 sentiment = article["sentiment"]
@@ -84,7 +84,7 @@ def render_news_desk(market: str, symbol: str = "") -> None:
                     "Matched words: "
                     + ", ".join(article["positive_terms"] + article["negative_terms"])
                 )
-            st.markdown(f'[Open original article ↗]({article["url"]})')
+            st.link_button("Open article ↗", article["url"], use_container_width=True)
 
     st.markdown("---")
     st.warning(
