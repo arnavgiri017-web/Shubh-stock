@@ -59,7 +59,7 @@ def _market_name(market: str) -> str:
 
 
 def _clean_text(value: str) -> str:
-    return re.sub(r"\\s+", " ", unescape(re.sub(r"<[^>]+>", " ", value or ""))).strip()
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", value or ""))).strip()
 
 
 def _parse_date(value: str) -> str:
