@@ -7,7 +7,7 @@ from data_provider_updated import load_stock_data, resolve_symbol, get_company_l
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
-from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, paper_performance_summary, reset_paper_accounts, trade_reflection
+from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, paper_performance_summary, realized_pnl_history, reset_paper_accounts, trade_reflection
 from research_workspace import render_research_workspace
 from news_ui import render_news_desk
 
@@ -946,6 +946,31 @@ def render_paper():
     win_rate = performance["win_rate"]
     p3.metric("Profitable sell orders", f'{win_rate:.1f}%' if win_rate is not None else "N/A", help="Share of recorded sell orders with positive realized P/L; this is not a measure of skill or a forecast.")
     st.caption("Performance is calculated from simulated sell orders only. Partial sells count as separate closes; fees, taxes and slippage are not included.")
+
+    pnl_history = realized_pnl_history(st.session_state, account_code)
+    st.markdown("#### Realized P/L journey")
+    if pnl_history:
+        pnl_frame = pd.DataFrame(pnl_history)
+        pnl_fig = go.Figure()
+        pnl_fig.add_trace(go.Scatter(
+            x=pnl_frame["Close"], y=pnl_frame["Cumulative realized P/L"],
+            mode="lines+markers", name="Cumulative realized P/L",
+            line=dict(color="#70e6ad", width=2),
+            hovertemplate="Closed sell #%{x}<br>Cumulative P/L: %{y:,.2f}<extra></extra>",
+        ))
+        pnl_fig.add_hline(y=0, line_dash="dot", line_color="#82918a")
+        pnl_fig.update_layout(
+            template="plotly_dark", paper_bgcolor="#070b09", plot_bgcolor="#0a120e",
+            height=260, margin=dict(l=8, r=8, t=12, b=8),
+            xaxis_title="Recorded sell order", yaxis_title=f"Realized P/L ({currency})",
+            showlegend=False,
+        )
+        pnl_fig.update_xaxes(gridcolor="#182b20", dtick=1)
+        pnl_fig.update_yaxes(gridcolor="#182b20", zeroline=False)
+        st.plotly_chart(pnl_fig, use_container_width=True, config={"displaylogo": False})
+        st.caption("This chart tracks realized results from simulated sells only. It excludes open-position P/L and is not a forecast.")
+    else:
+        st.info("Your realized P/L chart will appear after you record your first simulated sell order.")
 
     with st.expander("Wallet details · India and US"):
         inr = account_snapshot(st.session_state, "INR")
