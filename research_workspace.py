@@ -82,6 +82,9 @@ def render_research_workspace(*, symbol, market, data_source, data_note, interva
     if data is None or data.empty:
         st.warning("No valid price history is available for this stock yet. Try another ticker or refresh the data.")
         return
+    if "Close" not in data.columns:
+        st.warning("The data provider returned history without a closing-price column. Try refreshing or selecting another ticker.")
+        return
     if data_source == "demo":
         st.warning("Synthetic demo data is active. Use this only to preview the interface; it is not real market data.")
     elif data_note:
@@ -89,9 +92,12 @@ def render_research_workspace(*, symbol, market, data_source, data_note, interva
 
     st.markdown("### 01 · Market snapshot")
     a, b, c, d = st.columns(4)
-    a.metric("Latest close", f"{currency}{float(latest['Close']):,.2f}", f"{change_pct:+.2f}%")
-    b.metric("Period high", f"{currency}{float(data['High'].max()):,.2f}")
-    c.metric("Period low", f"{currency}{float(data['Low'].min()):,.2f}")
+    close_value = _number(latest.get("Close"))
+    high_value = _number(data["High"].max()) if "High" in data.columns else "N/A"
+    low_value = _number(data["Low"].min()) if "Low" in data.columns else "N/A"
+    a.metric("Latest close", f"{currency}{close_value}", _number(change_pct, "%"))
+    b.metric("Period high", f"{currency}{high_value}")
+    c.metric("Period low", f"{currency}{low_value}")
     d.metric("Price bars", f"{len(data):,}")
     st.caption(
         f"Loaded from {data.index[0].strftime('%d %b %Y')} to "
@@ -122,10 +128,10 @@ def render_research_workspace(*, symbol, market, data_source, data_note, interva
 
     st.markdown("### 04 · Historical risk context")
     r1, r2, r3, r4 = st.columns(4)
-    r1.metric("Annualized volatility", _number(risk.get("volatility"), "%"))
-    r2.metric("Maximum drawdown", _number(risk.get("max_drawdown"), "%"))
-    r3.metric("Best bar return", _number(risk.get("best_day"), "%"))
-    r4.metric("Worst bar return", _number(risk.get("worst_day"), "%"))
+    r1.metric("Annualized volatility", _number((risk or {}).get("volatility"), "%"))
+    r2.metric("Maximum drawdown", _number((risk or {}).get("max_drawdown"), "%"))
+    r3.metric("Best bar return", _number((risk or {}).get("best_day"), "%"))
+    r4.metric("Worst bar return", _number((risk or {}).get("worst_day"), "%"))
     st.caption(f"Risk measures use the loaded {interval} history. Best/worst return refer to one data bar, not necessarily one trading day.")
 
     st.markdown("### 05 · Export your research")
