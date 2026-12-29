@@ -7,7 +7,7 @@ from data_provider_updated import load_stock_data, resolve_symbol, get_company_l
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
-from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts, trade_reflection
+from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, paper_performance_summary, reset_paper_accounts, trade_reflection
 from research_workspace import render_research_workspace
 from news_ui import render_news_desk
 
@@ -938,6 +938,15 @@ def render_paper():
     c.metric("Unrealized P/L", money(snapshot["unrealized_pnl"], currency))
     d.metric("Total portfolio", money(snapshot["portfolio_value"], currency))
 
+    performance = paper_performance_summary(st.session_state, account_code)
+    st.markdown("#### Closed practice results")
+    p1, p2, p3 = st.columns(3)
+    p1.metric("Realized P/L", money(performance["realized_pnl"], currency), help="Sum of recorded simulated sell results. Open-position P/L is shown separately above.")
+    p2.metric("Closed sell orders", f'{performance["closed_sell_count"]:,}')
+    win_rate = performance["win_rate"]
+    p3.metric("Profitable sell orders", f'{win_rate:.1f}%' if win_rate is not None else "N/A", help="Share of recorded sell orders with positive realized P/L; this is not a measure of skill or a forecast.")
+    st.caption("Performance is calculated from simulated sell orders only. Partial sells count as separate closes; fees, taxes and slippage are not included.")
+
     with st.expander("Wallet details · India and US"):
         inr = account_snapshot(st.session_state, "INR")
         usd = account_snapshot(st.session_state, "USD")
@@ -1002,7 +1011,15 @@ def render_paper():
     trades = [t for t in st.session_state.trades if t.get("Currency") == account_code]
     st.markdown("#### Trade journal")
     if trades:
-        st.dataframe(pd.DataFrame(trades[::-1]), hide_index=True, use_container_width=True)
+        journal_df = pd.DataFrame(trades[::-1])
+        st.dataframe(journal_df, hide_index=True, use_container_width=True)
+        st.download_button(
+            "Export this account's trade journal (CSV)",
+            data=journal_df.to_csv(index=False).encode("utf-8"),
+            file_name=f"shubh_stocks_{account_code.lower()}_paper_journal.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
         reasons = [t for t in trades if t.get("Reason")]
         if reasons:
             with st.expander("Review your trade decisions"):
