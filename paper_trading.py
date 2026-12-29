@@ -194,3 +194,31 @@ def paper_performance_summary(state, currency_code: str) -> dict:
         "losing_sells": losers,
         "win_rate": (winners / len(realised_values) * 100) if realised_values else None,
     }
+
+
+def realized_pnl_history(state, currency_code: str) -> list[dict]:
+    """Return cumulative realized P/L after each simulated sell, in journal order."""
+    ensure_paper_state(state)
+    code = "INR" if currency_code == "INR" else "USD"
+    history = []
+    running_total = 0.0
+    close_number = 0
+    for trade in state["trades"]:
+        if trade.get("Currency") != code or str(trade.get("Side", "")).upper() != "SELL":
+            continue
+        try:
+            realized = float(trade.get("Realized P/L", 0.0))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(realized):
+            continue
+        running_total += realized
+        close_number += 1
+        history.append({
+            "Close": close_number,
+            "Time": trade.get("Time", ""),
+            "Symbol": trade.get("Symbol", ""),
+            "Realized P/L": realized,
+            "Cumulative realized P/L": running_total,
+        })
+    return history
