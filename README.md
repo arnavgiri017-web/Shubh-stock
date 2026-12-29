@@ -1,6 +1,6 @@
 # Shubh Stocks
 
-A dark, Streamlit-based educational workspace for exploring India and US equities. The V3 app includes historical charts, technical indicators, risk statistics, an intraday analyst, an explainable next-session estimate, and session-based paper trading.
+A dark, Streamlit-based educational stock-research workspace for India and US equities. It brings price charts, explainable technical indicators, historical risk context, market news discovery, research exports and virtual paper trading together.
 
 ## Run locally
 
@@ -35,11 +35,16 @@ The symbol field accepts tickers and attempts company-name lookup through Yahoo 
 - **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
 - **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
 - **Data & Setup:** provider and limitation notes.
-- **Research Workspace:** consolidated stock snapshot, technical evidence, historical risk context, and downloadable Markdown research brief.
+- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.
+- **News Desk:** market and company headline discovery, publisher links, event categories, keyword-assisted sentiment hints, and filters. Sentiment tags are not trained predictions or trading signals.
 
 ## Data notes
 
 Historical and intraday prices are retrieved through `yfinance` / Yahoo Finance. This is not an exchange-certified or guaranteed real-time feed. Provider access, coverage, delays, adjusted prices and terms can change. The app validates returned OHLC candles and labels synthetic demo data when it is used.
+
+## News limitations
+
+News headlines are collected through Google News RSS search feeds. They are discovery links, not a guarantee of completeness or verification. Sentiment and event tags are keyword-assisted heuristics and can miss negation, context, sarcasm and market expectations. Open the publisher source and verify the publication date before drawing conclusions.
 
 ## Paper-trading limitations
 
