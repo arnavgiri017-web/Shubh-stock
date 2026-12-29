@@ -12,7 +12,7 @@ from html import unescape
 import re
 import time
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
@@ -60,6 +60,24 @@ def _market_name(market: str) -> str:
 
 def _clean_text(value: str) -> str:
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", value or ""))).strip()
+
+
+def _safe_article_url(value: str) -> str:
+    """Accept only ordinary web links from the RSS feed; reject executable or malformed URLs."""
+    candidate = str(value or "").strip()
+    if not candidate or len(candidate) > 2048:
+        return ""
+    try:
+        parsed = urlsplit(candidate)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+            return ""
+        # Reject embedded credentials and malformed port declarations.
+        if parsed.username is not None or parsed.password is not None:
+            return ""
+        _ = parsed.port
+    except ValueError:
+        return ""
+    return candidate
 
 
 def _parse_date(value: str) -> str:
@@ -117,7 +135,7 @@ def _fetch_feed(query: str, market: str, max_items: int = 15) -> list[dict[str, 
     items = []
     for node in root.findall("./channel/item")[:max_items]:
         title = _clean_text(node.findtext("title", ""))
-        link = (node.findtext("link", "") or "").strip()
+        link = _safe_article_url(node.findtext("link", ""))
         source_node = node.find("source")
         source = _clean_text(source_node.text if source_node is not None else "")
         published = _parse_date(node.findtext("pubDate", ""))
