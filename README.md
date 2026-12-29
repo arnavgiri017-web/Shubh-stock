@@ -35,6 +35,7 @@ The symbol field accepts tickers and attempts company-name lookup through Yahoo 
 - **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
 - **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
 - **Data & Setup:** provider and limitation notes.
+- **Research Workspace:** consolidated stock snapshot, technical evidence, historical risk context, and downloadable Markdown research brief.
 
 ## Data notes
 
