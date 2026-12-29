@@ -380,6 +380,76 @@ st.markdown(
       [data-testid="stMetric"]:hover, .stButton button:hover { transform: none; }
     }
 
+
+    /* V6 interface refinement: clearer navigation, calmer spacing, and responsive controls. */
+    .block-container { max-width: 1640px; padding-left: clamp(1rem, 2.5vw, 2.5rem); padding-right: clamp(1rem, 2.5vw, 2.5rem); }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { line-height: 1.45; }
+    [data-testid="stSidebar"] [role="radiogroup"] { gap: .38rem !important; }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      min-height: 2.65rem; align-items: center; border: 1px solid transparent;
+      transition: background .16s ease, border-color .16s ease;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+      background: rgba(111, 226, 174, .07); border-color: rgba(111, 226, 174, .16);
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+      background: linear-gradient(100deg, rgba(75, 196, 137, .17), rgba(35, 91, 69, .09));
+      border-color: rgba(113, 229, 174, .36);
+      box-shadow: inset 3px 0 0 #7ce8b5;
+    }
+    h1 { font-size: clamp(1.8rem, 3vw, 2.45rem) !important; line-height: 1.12 !important; margin-bottom: .45rem !important; }
+    h2 { font-size: clamp(1.35rem, 2.2vw, 1.8rem) !important; line-height: 1.2 !important; }
+    h3 { font-size: 1.13rem !important; }
+    [data-testid="stMarkdownContainer"] p { line-height: 1.58; }
+    [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] { min-width: 0; }
+    [data-testid="stMetric"] { padding: 1rem 1.05rem; }
+    [data-testid="stMetricLabel"] p { font-size: .74rem; font-weight: 700; letter-spacing: .045em; }
+    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+    [data-testid="stPlotlyChart"] { overflow: hidden; }
+    [data-testid="stDataFrame"] { overflow: hidden; }
+    [data-testid="stExpander"] summary { padding-top: .2rem; padding-bottom: .2rem; }
+    [data-testid="stAlert"] p { line-height: 1.5; }
+    [data-testid="stTextInput"] label, [data-testid="stSelectbox"] label,
+    [data-testid="stNumberInput"] label, [data-testid="stTextArea"] label { font-weight: 700; color: #c5d9ce; }
+    .stButton button:focus-visible, .stDownloadButton button:focus-visible,
+    [data-baseweb="input"] > div:focus-within, [data-baseweb="select"] > div:focus-within {
+      outline: 2px solid #8cf0bd !important; outline-offset: 2px;
+    }
+    .stButton button[kind="primary"] { color: #06170f !important; }
+    .stButton button:disabled { opacity: .48; cursor: not-allowed; }
+    .section-kicker { display: inline-block; padding: .28rem .55rem; border-radius: 6px;
+      background: rgba(105, 220, 164, .075); border: 1px solid rgba(105, 220, 164, .13); }
+    .workspace-ribbon { backdrop-filter: blur(10px); }
+    .stock-identity { position: relative; overflow: hidden; }
+    .stock-identity:after {
+      content: ""; position: absolute; width: 110px; height: 110px; right: -48px; top: -55px;
+      border: 1px solid rgba(124, 232, 181, .12); border-radius: 50%;
+      box-shadow: 0 0 0 16px rgba(124, 232, 181, .025), 0 0 0 34px rgba(124, 232, 181, .018);
+      pointer-events: none;
+    }
+    @media (min-width: 769px) {
+      [data-testid="stSidebar"] { min-width: 255px; }
+      .block-container { padding-top: 1.55rem; }
+    }
+    @media (max-width: 768px) {
+      .block-container { padding: .65rem .75rem 2rem !important; }
+      [data-testid="stMetric"] { padding: .8rem !important; border-radius: 13px; }
+      [data-testid="stMetricValue"] { font-size: 1.15rem !important; }
+      [data-testid="stTabs"] [role="tablist"] { gap: .15rem; overflow-x: auto; }
+      [data-testid="stTabs"] button { white-space: nowrap; padding-left: .65rem !important; padding-right: .65rem !important; }
+      [data-testid="stDataFrame"] { font-size: .82rem; }
+      .dashboard-card { padding: 13px !important; }
+      .hero-title { overflow-wrap: anywhere; }
+      .stButton button, .stDownloadButton button { min-height: 2.8rem; }
+    }
+    @media (max-width: 420px) {
+      .brand-title { font-size: 1.05rem !important; letter-spacing: .07em !important; }
+      .brand-sub { font-size: .56rem !important; letter-spacing: .13em !important; }
+      .hero-title { font-size: 1.8rem !important; }
+      .market-name { font-size: .68rem; }
+      .market-value { font-size: 1rem !important; }
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
