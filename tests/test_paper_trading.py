@@ -5,6 +5,7 @@ from paper_trading import (
     account_snapshot,
     execute_paper_order,
     paper_performance_summary,
+    realized_pnl_history,
     reset_paper_accounts,
 )
 
@@ -43,6 +44,17 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(usd["closed_sell_count"], 1)
         self.assertEqual(usd["losing_sells"], 1)
         self.assertAlmostEqual(usd["realized_pnl"], -5.0)
+
+    def test_realized_pnl_history_is_cumulative_and_currency_separated(self):
+        execute_paper_order(self.state, "TCS.NS", "BUY", 5, 100.0, "INR")
+        execute_paper_order(self.state, "TCS.NS", "SELL", 2, 110.0, "INR")
+        execute_paper_order(self.state, "TCS.NS", "SELL", 1, 90.0, "INR")
+
+        history = realized_pnl_history(self.state, "INR")
+        self.assertEqual(len(history), 2)
+        self.assertAlmostEqual(history[0]["Cumulative realized P/L"], 20.0)
+        self.assertAlmostEqual(history[1]["Cumulative realized P/L"], 10.0)
+        self.assertEqual(realized_pnl_history(self.state, "USD"), [])
 
     def test_no_sell_orders_returns_neutral_empty_summary(self):
         summary = paper_performance_summary(self.state, "INR")
