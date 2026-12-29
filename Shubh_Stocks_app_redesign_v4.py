@@ -573,6 +573,9 @@ if df is None or df.empty:
                 st.rerun()
     st.error(data_note or "No price data was returned. Check the symbol and data-provider connection.")
     st.info("Try an exchange ticker such as RELIANCE.NS, TCS.NS, AAPL or MSFT.")
+    if page == "News Desk":
+        st.markdown("---")
+        render_news_desk(market=market, symbol=symbol)
     st.stop()
 
 df = add_indicators(df)
