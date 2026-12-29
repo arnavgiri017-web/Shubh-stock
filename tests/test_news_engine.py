@@ -1,6 +1,6 @@
 import unittest
 
-from news_engine import classify_headline, _parse_date
+from news_engine import classify_headline, _parse_date, _safe_article_url
 
 
 class NewsEngineTests(unittest.TestCase):
@@ -17,6 +17,18 @@ class NewsEngineTests(unittest.TestCase):
     def test_neutral_headline_does_not_force_a_direction(self):
         result = classify_headline("Markets await company quarterly update")
         self.assertEqual(result["sentiment"], "Neutral / unclear")
+
+    def test_article_url_rejects_non_web_schemes(self):
+        self.assertEqual(_safe_article_url("javascript:alert(1)"), "")
+        self.assertEqual(_safe_article_url("data:text/html,hello"), "")
+
+    def test_article_url_accepts_http_and_https(self):
+        self.assertEqual(_safe_article_url("https://news.example.com/story"), "https://news.example.com/story")
+        self.assertEqual(_safe_article_url("http://news.example.com/story"), "http://news.example.com/story")
+
+    def test_article_url_rejects_credentials_and_oversized_values(self):
+        self.assertEqual(_safe_article_url("https://user:pass@news.example.com/story"), "")
+        self.assertEqual(_safe_article_url("https://example.com/" + "x" * 2100), "")
 
     def test_date_parser_handles_rss_date(self):
         parsed = _parse_date("Thu, 25 Dec 2026 10:00:00 GMT")
