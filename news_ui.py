@@ -115,9 +115,9 @@ def render_news_desk(market: str, symbol: str = "") -> None:
             event = _safe_label(article.get("event"), "General market")
             top = st.columns([4, 1])
             with top[0]:
-                # Escape feed text before rendering HTML so publisher content cannot inject markup.
-                st.markdown(f"**{title}**")
-                st.caption(f"{source} · {published} UTC")
+                # Render external feed strings as plain text, not Markdown or HTML.
+                st.text(title)
+                st.text(f"{source} · {published} UTC")
             with top[1]:
                 sentiment = article.get("sentiment", "Neutral / unclear")
                 if sentiment == "Positive":
@@ -126,7 +126,7 @@ def render_news_desk(market: str, symbol: str = "") -> None:
                     st.error(sentiment)
                 else:
                     st.info("Neutral / unclear")
-            st.markdown(f"**Event:** {event}")
+            st.caption("Event: " + event)
             matched = article.get("positive_terms", []) + article.get("negative_terms", [])
             if matched:
                 st.caption("Matched words: " + ", ".join(_safe_label(term, "") for term in matched))
