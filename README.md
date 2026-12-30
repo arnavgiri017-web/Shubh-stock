@@ -24,7 +24,7 @@ Open the local URL Streamlit prints (usually http://localhost:8501).
 - India: `RELIANCE.NS`, `TCS.NS`, `INFY.NS`
 - US: `AAPL`, `MSFT`, `NVDA`
 
-The symbol field accepts tickers and attempts company-name lookup through Yahoo Finance search. Search results depend on provider availability and should be checked before relying on the match.
+The symbol field accepts tickers and attempts company-name lookup through Yahoo Finance search. Common Indian companies also have deterministic aliases (including Graphite India, Tata Motors, Tata Steel, Wipro and Bajaj Finance), so those matches do not depend on the search endpoint. Search results for other names depend on provider availability and should be checked before relying on the match.
 
 ## Included workspaces
 
@@ -35,7 +35,7 @@ The symbol field accepts tickers and attempts company-name lookup through Yahoo 
 - **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
 - **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
 - **Data & Setup:** provider and limitation notes.
-- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.
+- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.\n- **News Desk:** filter headline discovery by sentiment hint, event category, recency (24 hours / 7 days / all dates), publisher and text.
 - **News Desk:** market and company headline discovery, publisher links, event categories, keyword-assisted sentiment hints, and filters. Sentiment tags are not trained predictions or trading signals.
 
 ## Data notes
@@ -52,7 +52,7 @@ Paper accounts are stored in the current Streamlit session. They are not durable
 
 ## Testing
 
-Run the core unit tests from the repository root:
+Run the core unit tests from the repository root. The suite includes offline checks for ticker aliases, news tagging, paper-order accounting and research exports:
 
 ```bash
 python -m unittest discover -s tests -v
