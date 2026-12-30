@@ -576,7 +576,7 @@ if not st.session_state.get("workspace_v4_defaulted", False):
     st.session_state.workspace_v4_defaulted = True
 elif "workspace" not in st.session_state:
     st.session_state.workspace = "Stock Search"
-elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Research Workspace", "News Desk", "Paper Trading", "More tools"}:
+elif st.session_state.workspace not in {"Home", "Stock Search", "Research Workspace", "News Desk", "Paper Trading", "More tools"}:
     st.session_state.workspace = "Stock Search"
 
 
