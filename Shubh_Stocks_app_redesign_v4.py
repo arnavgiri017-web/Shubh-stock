@@ -451,7 +451,52 @@ st.markdown(
       .market-value { font-size: 1rem !important; }
     }
 
-    </style>
+    
+
+    /* V7: compact, accessible workspace navigation and resilient mobile surfaces. */
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      border: 1px solid transparent;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+      background: rgba(101, 219, 163, .08);
+      border-color: rgba(101, 219, 163, .2);
+    }
+    :focus-visible {
+      outline: 2px solid #8ce9ba !important;
+      outline-offset: 2px !important;
+    }
+    [data-testid="stMainBlockContainer"] {
+      min-width: 0;
+    }
+    [data-testid="stPlotlyChart"], [data-testid="stDataFrame"],
+    [data-testid="stTable"], [data-testid="stTabs"] {
+      min-width: 0;
+      max-width: 100%;
+    }
+    @media (max-width: 768px) {
+      [data-testid="stSidebar"] [role="radiogroup"] label {
+        padding: .62rem .7rem !important;
+        margin-bottom: .12rem !important;
+      }
+      [data-testid="stSidebar"] [data-testid="stSelectbox"] {
+        margin-top: .45rem;
+      }
+      [data-testid="stMainBlockContainer"] h1 {
+        font-size: clamp(1.65rem, 7vw, 2.25rem);
+        line-height: 1.12;
+      }
+      [data-testid="stMainBlockContainer"] h2 {
+        font-size: clamp(1.25rem, 5vw, 1.65rem);
+      }
+      [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] {
+        gap: .65rem;
+      }
+      [data-testid="stMainBlockContainer"] [data-testid="stMetric"] {
+        overflow-wrap: anywhere;
+      }
+    }
+</style>
     """,
     unsafe_allow_html=True,
 )
@@ -531,7 +576,7 @@ if not st.session_state.get("workspace_v4_defaulted", False):
     st.session_state.workspace_v4_defaulted = True
 elif "workspace" not in st.session_state:
     st.session_state.workspace = "Stock Search"
-elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"}:
+elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Research Workspace", "News Desk", "Paper Trading", "More tools"}:
     st.session_state.workspace = "Stock Search"
 
 
@@ -619,7 +664,7 @@ with st.sidebar:
 
     page = st.radio(
         "Workspace",
-        ["Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"],
+        ["Home", "Stock Search", "Research Workspace", "News Desk", "Paper Trading", "More tools"],
         key="workspace",
         label_visibility="collapsed",
     )
