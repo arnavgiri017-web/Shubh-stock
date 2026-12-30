@@ -10,6 +10,7 @@ from today_analysis import render_today_analyst
 from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, paper_performance_summary, realized_pnl_history, reset_paper_accounts, trade_reflection
 from research_workspace import render_research_workspace
 from news_ui import render_news_desk
+from product_tiers import FEATURES, PLAN_FEATURES, FREE, PRO
 
 
 # ---------------------------------------------------------
@@ -569,7 +570,7 @@ with st.sidebar:
     if page == "More tools":
         page = st.selectbox(
             "More tools",
-            ["Research Workspace", "News Desk", "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
+            ["Research Workspace", "News Desk", "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Plans & Pricing", "Data & Setup"],
             key="advanced_workspace",
         )
     elif page == "Home":
@@ -617,6 +618,9 @@ with st.spinner(f"Loading {requested_name or 'market'} data…"):
     df, data_source, data_note = cached_load(symbol, period, interval)
 
 if df is None or df.empty:
+    if page == "Plans & Pricing":
+        render_plans_page()
+        st.stop()
     st.markdown(
         '<div class="brand"><div class="brand-mark" aria-label="Shubh Stocks rising chart mark"></div><div><div class="brand-title">SHUBH STOCKS</div><div class="brand-sub">YOUR MARKET WORKSPACE</div></div></div>',
         unsafe_allow_html=True,
@@ -1132,6 +1136,62 @@ def render_paper():
             st.rerun()
 
 
+def render_plans_page():
+    """Transparent preview of the proposed Free/Pro product structure."""
+    st.markdown('<p class="section-kicker">SHUBH STOCKS MEMBERSHIP</p>', unsafe_allow_html=True)
+    st.title("Plans & Pricing")
+    st.caption("A clear view of what is included now and what is being considered for a future Pro plan.")
+
+    st.info(
+        "Membership preview only. Shubh Stocks does not currently process subscriptions or payments. "
+        "All core tools remain available while the product is being tested."
+    )
+
+    free_features = [FEATURES[key] for key in sorted(PLAN_FEATURES[FREE])]
+    pro_only_keys = sorted(PLAN_FEATURES[PRO] - PLAN_FEATURES[FREE])
+    pro_features = [FEATURES[key] for key in pro_only_keys]
+
+    free_col, pro_col = st.columns(2, gap="large")
+    with free_col:
+        st.markdown("### Free")
+        st.markdown("**₹0 · Available during the product preview**")
+        st.write("For learning, exploring markets and practising research.")
+        for item in free_features:
+            st.markdown(f"- ✓ {item}")
+        st.caption("The free plan is designed to remain useful on its own.")
+
+    with pro_col:
+        st.markdown("### Pro · Planned")
+        st.markdown("**Pricing not announced**")
+        st.write("For deeper research workflows and more efficient analysis.")
+        for item in pro_features:
+            st.markdown(f"- ◇ {item}")
+        st.caption("These are proposed benefits, not active paid restrictions or guarantees.")
+
+    st.markdown("---")
+    st.subheader("What Pro is intended to add")
+    comparison = pd.DataFrame([
+        {"Capability": "Stock search and basic charts", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Explainable technical analysis", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Virtual paper trading", "Free": "Included", "Pro": "Included"},
+        {"Capability": "News discovery", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Expanded news filters", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Expanded historical risk context", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Research brief and data exports", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Saved research workspaces", "Free": "—", "Pro": "Planned"},
+    ])
+    st.dataframe(comparison, hide_index=True, use_container_width=True)
+    st.markdown("#### Help shape the launch")
+    st.write(
+        "We will choose final pricing only after testing the features, reliability and user demand. "
+        "No payment details are collected on this page."
+    )
+    st.caption(
+        "Shubh Stocks is an educational research workspace. Its indicators and news tags are informational, "
+        "not personalised investment advice or predictions. Paper Trading is virtual only."
+    )
+
+
 # WORKSPACE ROUTING
 # ---------------------------------------------------------
 
@@ -1288,6 +1348,8 @@ elif page == "Today's Market Analyst":
     render_today_analyst(symbol, currency=currency)
 elif page == "Paper Trading":
     render_paper()
+elif page == "Plans & Pricing":
+    render_plans_page()
 elif page == "Data & Setup":
     st.subheader("Data coverage & setup")
     st.write(
