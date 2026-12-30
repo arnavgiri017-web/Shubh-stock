@@ -167,3 +167,58 @@ def trade_reflection(state, symbol: str, side: str, quantity: int, price: float,
     if not notes:
         notes.append("Good practice: keep a written reason and review the decision later, separately from whether the price went up or down.")
     return notes
+
+
+def paper_performance_summary(state, currency_code: str) -> dict:
+    """Summarise completed simulated sells for one currency account."""
+    ensure_paper_state(state)
+    code = "INR" if currency_code == "INR" else "USD"
+    sells = [
+        trade for trade in state["trades"]
+        if trade.get("Currency") == code and str(trade.get("Side", "")).upper() == "SELL"
+    ]
+    realised_values = []
+    for trade in sells:
+        try:
+            value = float(trade.get("Realized P/L", 0.0))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            realised_values.append(value)
+    winners = sum(value > 0 for value in realised_values)
+    losers = sum(value < 0 for value in realised_values)
+    return {
+        "realized_pnl": sum(realised_values),
+        "closed_sell_count": len(realised_values),
+        "winning_sells": winners,
+        "losing_sells": losers,
+        "win_rate": (winners / len(realised_values) * 100) if realised_values else None,
+    }
+
+
+def realized_pnl_history(state, currency_code: str) -> list[dict]:
+    """Return cumulative realized P/L after each simulated sell, in journal order."""
+    ensure_paper_state(state)
+    code = "INR" if currency_code == "INR" else "USD"
+    history = []
+    running_total = 0.0
+    close_number = 0
+    for trade in state["trades"]:
+        if trade.get("Currency") != code or str(trade.get("Side", "")).upper() != "SELL":
+            continue
+        try:
+            realized = float(trade.get("Realized P/L", 0.0))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(realized):
+            continue
+        running_total += realized
+        close_number += 1
+        history.append({
+            "Close": close_number,
+            "Time": trade.get("Time", ""),
+            "Symbol": trade.get("Symbol", ""),
+            "Realized P/L": realized,
+            "Cumulative realized P/L": running_total,
+        })
+    return history

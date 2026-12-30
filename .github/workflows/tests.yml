@@ -1,11 +1,15 @@
-name: Core tests
+name: Shubh Stocks tests
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "feature/**"
+      - "upgrade/**"
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   unit-tests:
@@ -17,7 +21,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install test dependencies
-        run: python -m pip install --upgrade pip numpy pandas streamlit
-      - name: Run core regression tests
+          cache: "pip"
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run unit tests
         run: python -m unittest discover -s tests -v

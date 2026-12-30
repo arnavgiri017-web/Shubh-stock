@@ -1,6 +1,6 @@
 # Shubh Stocks
 
-A dark, Streamlit-based educational workspace for exploring India and US equities. The V3 app includes historical charts, technical indicators, risk statistics, an intraday analyst, an explainable next-session estimate, and session-based paper trading.
+A dark, Streamlit-based educational stock-research workspace for India and US equities. It brings price charts, explainable technical indicators, historical risk context, market news discovery, research exports and virtual paper trading together.
 
 ## Run locally
 
@@ -24,7 +24,7 @@ Open the local URL Streamlit prints (usually http://localhost:8501).
 - India: `RELIANCE.NS`, `TCS.NS`, `INFY.NS`
 - US: `AAPL`, `MSFT`, `NVDA`
 
-The symbol field accepts tickers and attempts company-name lookup through Yahoo Finance search. Search results depend on provider availability and should be checked before relying on the match.
+The symbol field accepts tickers and attempts company-name lookup through Yahoo Finance search. Common Indian companies also have deterministic aliases (including Graphite India, Tata Motors, Tata Steel, Wipro and Bajaj Finance), so those matches do not depend on the search endpoint. Search results for other names depend on provider availability and should be checked before relying on the match.
 
 ## Included workspaces
 
@@ -35,10 +35,15 @@ The symbol field accepts tickers and attempts company-name lookup through Yahoo 
 - **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
 - **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
 - **Data & Setup:** provider and limitation notes.
+- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.\n- **News Desk:** market and company headline discovery with sentiment and event hints, recency filters, publisher links and text search. Sentiment tags are not trained predictions or trading signals.
 
 ## Data notes
 
 Historical and intraday prices are retrieved through `yfinance` / Yahoo Finance. This is not an exchange-certified or guaranteed real-time feed. Provider access, coverage, delays, adjusted prices and terms can change. The app validates returned OHLC candles and labels synthetic demo data when it is used.
+
+## News limitations
+
+News headlines are collected through Google News RSS search feeds. They are discovery links, not a guarantee of completeness or verification. Sentiment and event tags are keyword-assisted heuristics and can miss negation, context, sarcasm and market expectations. Open the publisher source and verify the publication date before drawing conclusions.
 
 ## Paper-trading limitations
 
@@ -46,7 +51,7 @@ Paper accounts are stored in the current Streamlit session. They are not durable
 
 ## Testing
 
-Run the core unit tests from the repository root:
+Run the core unit tests from the repository root. The suite includes offline checks for ticker aliases, news tagging, paper-order accounting and research exports:
 
 ```bash
 python -m unittest discover -s tests -v

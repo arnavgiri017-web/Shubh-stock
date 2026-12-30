@@ -7,7 +7,10 @@ from data_provider_updated import load_stock_data, resolve_symbol, get_company_l
 from analysis import add_indicators, calculate_risk, build_technical_summary
 from tomorrow_analysis import render_tomorrow_prep
 from today_analysis import render_today_analyst
-from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, reset_paper_accounts, trade_reflection
+from paper_trading import account_snapshot, ensure_paper_state, execute_paper_order, paper_performance_summary, realized_pnl_history, reset_paper_accounts, trade_reflection
+from research_workspace import render_research_workspace
+from news_ui import render_news_desk
+from product_tiers import FEATURES, PLAN_FEATURES, FREE, PRO
 
 
 # ---------------------------------------------------------
@@ -378,13 +381,184 @@ st.markdown(
       [data-testid="stMetric"]:hover, .stButton button:hover { transform: none; }
     }
 
-    </style>
+
+    /* V6 interface refinement: clearer navigation, calmer spacing, and responsive controls. */
+    .block-container { max-width: 1640px; padding-left: clamp(1rem, 2.5vw, 2.5rem); padding-right: clamp(1rem, 2.5vw, 2.5rem); }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { line-height: 1.45; }
+    [data-testid="stSidebar"] [role="radiogroup"] { gap: .38rem !important; }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      min-height: 2.65rem; align-items: center; border: 1px solid transparent;
+      transition: background .16s ease, border-color .16s ease;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+      background: rgba(111, 226, 174, .07); border-color: rgba(111, 226, 174, .16);
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+      background: linear-gradient(100deg, rgba(75, 196, 137, .17), rgba(35, 91, 69, .09));
+      border-color: rgba(113, 229, 174, .36);
+      box-shadow: inset 3px 0 0 #7ce8b5;
+    }
+    h1 { font-size: clamp(1.8rem, 3vw, 2.45rem) !important; line-height: 1.12 !important; margin-bottom: .45rem !important; }
+    h2 { font-size: clamp(1.35rem, 2.2vw, 1.8rem) !important; line-height: 1.2 !important; }
+    h3 { font-size: 1.13rem !important; }
+    [data-testid="stMarkdownContainer"] p { line-height: 1.58; }
+    [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] { min-width: 0; }
+    [data-testid="stMetric"] { padding: 1rem 1.05rem; }
+    [data-testid="stMetricLabel"] p { font-size: .74rem; font-weight: 700; letter-spacing: .045em; }
+    [data-testid="stMetricValue"] { font-variant-numeric: tabular-nums; }
+    [data-testid="stPlotlyChart"] { overflow: hidden; }
+    [data-testid="stDataFrame"] { overflow: hidden; }
+    [data-testid="stExpander"] summary { padding-top: .2rem; padding-bottom: .2rem; }
+    [data-testid="stAlert"] p { line-height: 1.5; }
+    [data-testid="stTextInput"] label, [data-testid="stSelectbox"] label,
+    [data-testid="stNumberInput"] label, [data-testid="stTextArea"] label { font-weight: 700; color: #c5d9ce; }
+    .stButton button:focus-visible, .stDownloadButton button:focus-visible,
+    [data-baseweb="input"] > div:focus-within, [data-baseweb="select"] > div:focus-within {
+      outline: 2px solid #8cf0bd !important; outline-offset: 2px;
+    }
+    .stButton button[kind="primary"] { color: #06170f !important; }
+    .stButton button:disabled { opacity: .48; cursor: not-allowed; }
+    .section-kicker { display: inline-block; padding: .28rem .55rem; border-radius: 6px;
+      background: rgba(105, 220, 164, .075); border: 1px solid rgba(105, 220, 164, .13); }
+    .workspace-ribbon { backdrop-filter: blur(10px); }
+    .stock-identity { position: relative; overflow: hidden; }
+    .stock-identity:after {
+      content: ""; position: absolute; width: 110px; height: 110px; right: -48px; top: -55px;
+      border: 1px solid rgba(124, 232, 181, .12); border-radius: 50%;
+      box-shadow: 0 0 0 16px rgba(124, 232, 181, .025), 0 0 0 34px rgba(124, 232, 181, .018);
+      pointer-events: none;
+    }
+    @media (min-width: 769px) {
+      [data-testid="stSidebar"] { min-width: 255px; }
+      .block-container { padding-top: 1.55rem; }
+    }
+    @media (max-width: 768px) {
+      .block-container { padding: .65rem .75rem 2rem !important; }
+      [data-testid="stMetric"] { padding: .8rem !important; border-radius: 13px; }
+      [data-testid="stMetricValue"] { font-size: 1.15rem !important; }
+      [data-testid="stTabs"] [role="tablist"] { gap: .15rem; overflow-x: auto; }
+      [data-testid="stTabs"] button { white-space: nowrap; padding-left: .65rem !important; padding-right: .65rem !important; }
+      [data-testid="stDataFrame"] { font-size: .82rem; }
+      .dashboard-card { padding: 13px !important; }
+      .hero-title { overflow-wrap: anywhere; }
+      .stButton button, .stDownloadButton button { min-height: 2.8rem; }
+    }
+    @media (max-width: 420px) {
+      .brand-title { font-size: 1.05rem !important; letter-spacing: .07em !important; }
+      .brand-sub { font-size: .56rem !important; letter-spacing: .13em !important; }
+      .hero-title { font-size: 1.8rem !important; }
+      .market-name { font-size: .68rem; }
+      .market-value { font-size: 1rem !important; }
+    }
+
+    
+
+    /* V7: compact, accessible workspace navigation and resilient mobile surfaces. */
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      border: 1px solid transparent;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+      background: rgba(101, 219, 163, .08);
+      border-color: rgba(101, 219, 163, .2);
+    }
+    :focus-visible {
+      outline: 2px solid #8ce9ba !important;
+      outline-offset: 2px !important;
+    }
+    [data-testid="stMainBlockContainer"] {
+      min-width: 0;
+    }
+    [data-testid="stPlotlyChart"], [data-testid="stDataFrame"],
+    [data-testid="stTable"], [data-testid="stTabs"] {
+      min-width: 0;
+      max-width: 100%;
+    }
+    @media (max-width: 768px) {
+      [data-testid="stSidebar"] [role="radiogroup"] label {
+        padding: .62rem .7rem !important;
+        margin-bottom: .12rem !important;
+      }
+      [data-testid="stSidebar"] [data-testid="stSelectbox"] {
+        margin-top: .45rem;
+      }
+      [data-testid="stMainBlockContainer"] h1 {
+        font-size: clamp(1.65rem, 7vw, 2.25rem);
+        line-height: 1.12;
+      }
+      [data-testid="stMainBlockContainer"] h2 {
+        font-size: clamp(1.25rem, 5vw, 1.65rem);
+      }
+      [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] {
+        gap: .65rem;
+      }
+      [data-testid="stMainBlockContainer"] [data-testid="stMetric"] {
+        overflow-wrap: anywhere;
+      }
+    }
+</style>
     """,
     unsafe_allow_html=True,
 )
 
 
 # ---------------------------------------------------------
+def render_plans_page():
+    """Transparent preview of the proposed Free/Pro product structure."""
+    st.markdown('<p class="section-kicker">SHUBH STOCKS MEMBERSHIP</p>', unsafe_allow_html=True)
+    st.title("Plans & Pricing")
+    st.caption("A clear view of what is included now and what is being considered for a future Pro plan.")
+
+    st.info(
+        "Membership preview only. Shubh Stocks does not currently process subscriptions or payments. "
+        "All core tools remain available while the product is being tested."
+    )
+
+    free_features = [FEATURES[key] for key in sorted(PLAN_FEATURES[FREE])]
+    pro_only_keys = sorted(PLAN_FEATURES[PRO] - PLAN_FEATURES[FREE])
+    pro_features = [FEATURES[key] for key in pro_only_keys]
+
+    free_col, pro_col = st.columns(2, gap="large")
+    with free_col:
+        st.markdown("### Free")
+        st.markdown("**₹0 · Available during the product preview**")
+        st.write("For learning, exploring markets and practising research.")
+        for item in free_features:
+            st.markdown(f"- ✓ {item}")
+        st.caption("The free plan is designed to remain useful on its own.")
+
+    with pro_col:
+        st.markdown("### Pro · Planned")
+        st.markdown("**Pricing not announced**")
+        st.write("For deeper research workflows and more efficient analysis.")
+        for item in pro_features:
+            st.markdown(f"- ◇ {item}")
+        st.caption("These are proposed benefits, not active paid restrictions or guarantees.")
+
+    st.markdown("---")
+    st.subheader("What Pro is intended to add")
+    comparison = pd.DataFrame([
+        {"Capability": "Stock search and basic charts", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Explainable technical analysis", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Virtual paper trading", "Free": "Included", "Pro": "Included"},
+        {"Capability": "News discovery", "Free": "Included", "Pro": "Included"},
+        {"Capability": "Expanded news filters", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Expanded historical risk context", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Research brief and data exports", "Free": "—", "Pro": "Planned"},
+        {"Capability": "Saved research workspaces", "Free": "—", "Pro": "Planned"},
+    ])
+    st.dataframe(comparison, hide_index=True, use_container_width=True)
+    st.markdown("#### Help shape the launch")
+    st.write(
+        "We will choose final pricing only after testing the features, reliability and user demand. "
+        "No payment details are collected on this page."
+    )
+    st.caption(
+        "Shubh Stocks is an educational research workspace. Its indicators and news tags are informational, "
+        "not personalised investment advice or predictions. Paper Trading is virtual only."
+    )
+
+
 # SESSION STATE
 # ---------------------------------------------------------
 ensure_paper_state(st.session_state)
@@ -402,7 +576,7 @@ if not st.session_state.get("workspace_v4_defaulted", False):
     st.session_state.workspace_v4_defaulted = True
 elif "workspace" not in st.session_state:
     st.session_state.workspace = "Stock Search"
-elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"}:
+elif st.session_state.workspace not in {"Home", "Stock Search", "Research Workspace", "News Desk", "Paper Trading", "More tools"}:
     st.session_state.workspace = "Stock Search"
 
 
@@ -490,14 +664,14 @@ with st.sidebar:
 
     page = st.radio(
         "Workspace",
-        ["Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"],
+        ["Home", "Stock Search", "Research Workspace", "News Desk", "Paper Trading", "More tools"],
         key="workspace",
         label_visibility="collapsed",
     )
     if page == "More tools":
         page = st.selectbox(
             "More tools",
-            ["Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
+            ["Research Workspace", "News Desk", "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Plans & Pricing", "Data & Setup"],
             key="advanced_workspace",
         )
     elif page == "Home":
@@ -545,6 +719,9 @@ with st.spinner(f"Loading {requested_name or 'market'} data…"):
     df, data_source, data_note = cached_load(symbol, period, interval)
 
 if df is None or df.empty:
+    if page == "Plans & Pricing":
+        render_plans_page()
+        st.stop()
     st.markdown(
         '<div class="brand"><div class="brand-mark" aria-label="Shubh Stocks rising chart mark"></div><div><div class="brand-title">SHUBH STOCKS</div><div class="brand-sub">YOUR MARKET WORKSPACE</div></div></div>',
         unsafe_allow_html=True,
@@ -571,6 +748,9 @@ if df is None or df.empty:
                 st.rerun()
     st.error(data_note or "No price data was returned. Check the symbol and data-provider connection.")
     st.info("Try an exchange ticker such as RELIANCE.NS, TCS.NS, AAPL or MSFT.")
+    if page == "News Desk":
+        st.markdown("---")
+        render_news_desk(market=market, symbol=symbol)
     st.stop()
 
 df = add_indicators(df)
@@ -933,6 +1113,40 @@ def render_paper():
     c.metric("Unrealized P/L", money(snapshot["unrealized_pnl"], currency))
     d.metric("Total portfolio", money(snapshot["portfolio_value"], currency))
 
+    performance = paper_performance_summary(st.session_state, account_code)
+    st.markdown("#### Closed practice results")
+    p1, p2, p3 = st.columns(3)
+    p1.metric("Realized P/L", money(performance["realized_pnl"], currency), help="Sum of recorded simulated sell results. Open-position P/L is shown separately above.")
+    p2.metric("Closed sell orders", f'{performance["closed_sell_count"]:,}')
+    win_rate = performance["win_rate"]
+    p3.metric("Profitable sell orders", f'{win_rate:.1f}%' if win_rate is not None else "N/A", help="Share of recorded sell orders with positive realized P/L; this is not a measure of skill or a forecast.")
+    st.caption("Performance is calculated from simulated sell orders only. Partial sells count as separate closes; fees, taxes and slippage are not included.")
+
+    pnl_history = realized_pnl_history(st.session_state, account_code)
+    st.markdown("#### Realized P/L journey")
+    if pnl_history:
+        pnl_frame = pd.DataFrame(pnl_history)
+        pnl_fig = go.Figure()
+        pnl_fig.add_trace(go.Scatter(
+            x=pnl_frame["Close"], y=pnl_frame["Cumulative realized P/L"],
+            mode="lines+markers", name="Cumulative realized P/L",
+            line=dict(color="#70e6ad", width=2),
+            hovertemplate="Closed sell #%{x}<br>Cumulative P/L: %{y:,.2f}<extra></extra>",
+        ))
+        pnl_fig.add_hline(y=0, line_dash="dot", line_color="#82918a")
+        pnl_fig.update_layout(
+            template="plotly_dark", paper_bgcolor="#070b09", plot_bgcolor="#0a120e",
+            height=260, margin=dict(l=8, r=8, t=12, b=8),
+            xaxis_title="Recorded sell order", yaxis_title=f"Realized P/L ({currency})",
+            showlegend=False,
+        )
+        pnl_fig.update_xaxes(gridcolor="#182b20", dtick=1)
+        pnl_fig.update_yaxes(gridcolor="#182b20", zeroline=False)
+        st.plotly_chart(pnl_fig, use_container_width=True, config={"displaylogo": False})
+        st.caption("This chart tracks realized results from simulated sells only. It excludes open-position P/L and is not a forecast.")
+    else:
+        st.info("Your realized P/L chart will appear after you record your first simulated sell order.")
+
     with st.expander("Wallet details · India and US"):
         inr = account_snapshot(st.session_state, "INR")
         usd = account_snapshot(st.session_state, "USD")
@@ -997,7 +1211,15 @@ def render_paper():
     trades = [t for t in st.session_state.trades if t.get("Currency") == account_code]
     st.markdown("#### Trade journal")
     if trades:
-        st.dataframe(pd.DataFrame(trades[::-1]), hide_index=True, use_container_width=True)
+        journal_df = pd.DataFrame(trades[::-1])
+        st.dataframe(journal_df, hide_index=True, use_container_width=True)
+        st.download_button(
+            "Export this account's trade journal (CSV)",
+            data=journal_df.to_csv(index=False).encode("utf-8"),
+            file_name=f"shubh_stocks_{account_code.lower()}_paper_journal.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
         reasons = [t for t in trades if t.get("Reason")]
         if reasons:
             with st.expander("Review your trade decisions"):
@@ -1159,6 +1381,10 @@ elif page == "AI Technical Analyst":
     st.markdown("---")
     st.markdown("#### Price context")
     render_chart_playground(df.tail(min(len(df), 750)), key_prefix="analyst")
+elif page == "Research Workspace":
+    render_research_workspace(symbol=symbol, market=market, data_source=data_source, data_note=data_note, interval=interval, data=df, latest=latest, change_pct=change, risk=risk, summary=summary, currency=currency)
+elif page == "News Desk":
+    render_news_desk(market=market, symbol=symbol)
 elif page == "Risk Studio":
     render_risk()
 elif page == "Tomorrow's Market Prep":
@@ -1167,6 +1393,8 @@ elif page == "Today's Market Analyst":
     render_today_analyst(symbol, currency=currency)
 elif page == "Paper Trading":
     render_paper()
+elif page == "Plans & Pricing":
+    render_plans_page()
 elif page == "Data & Setup":
     st.subheader("Data coverage & setup")
     st.write(
