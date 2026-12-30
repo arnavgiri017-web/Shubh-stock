@@ -35,8 +35,7 @@ The symbol field accepts tickers and attempts company-name lookup through Yahoo 
 - **Today's Market Analyst:** provider-available intraday candles, EMA, RSI and session VWAP.
 - **Paper Trading:** virtual-only orders with separate INR and USD balances, average-cost positions, realized/unrealized P&L and trade history.
 - **Data & Setup:** provider and limitation notes.
-- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.\n- **News Desk:** filter headline discovery by sentiment hint, event category, recency (24 hours / 7 days / all dates), publisher and text.
-- **News Desk:** market and company headline discovery, publisher links, event categories, keyword-assisted sentiment hints, and filters. Sentiment tags are not trained predictions or trading signals.
+- **Research Workspace:** consolidated stock snapshot, interactive price history, technical evidence, historical risk context, and downloadable Markdown and CSV exports.\n- **News Desk:** market and company headline discovery with sentiment and event hints, recency filters, publisher links and text search. Sentiment tags are not trained predictions or trading signals.
 
 ## Data notes
 
