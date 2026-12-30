@@ -378,6 +378,114 @@ st.markdown(
       [data-testid="stMetric"]:hover, .stButton button:hover { transform: none; }
     }
 
+
+    /* Shubh Stocks premium workspace refresh */
+    :root {
+      --ss-bg: #080f12;
+      --ss-surface: #101c20;
+      --ss-surface-raised: #142328;
+      --ss-border: rgba(133, 170, 158, .22);
+      --ss-mint: #83efbd;
+      --ss-text: #edf7f2;
+      --ss-muted: #9aafa6;
+    }
+    .stApp {
+      background:
+        radial-gradient(ellipse at 82% 0%, rgba(80, 190, 143, .13), transparent 32%),
+        radial-gradient(ellipse at 0% 42%, rgba(48, 103, 107, .11), transparent 35%),
+        #080f12;
+    }
+    .block-container { max-width: 1640px; padding-top: 1.7rem; }
+    [data-testid="stSidebar"] {
+      background: linear-gradient(180deg, #0d191d 0%, #0a1418 100%);
+      border-right: 1px solid var(--ss-border);
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] { gap: .42rem; }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      border: 1px solid transparent; border-radius: 12px;
+      padding: .66rem .76rem; transition: .16s ease;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:hover {
+      background: rgba(131, 239, 189, .07);
+      border-color: rgba(131, 239, 189, .18);
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+      background: linear-gradient(100deg, rgba(91, 211, 157, .17), rgba(91, 211, 157, .045));
+      border: 1px solid rgba(131, 239, 189, .32);
+      box-shadow: inset 3px 0 0 #83efbd;
+    }
+    .brand { padding: 5px 2px 13px; }
+    .brand-mark { border-radius: 13px; }
+    .brand-title { font-size: 1.32rem; letter-spacing: .09em; }
+    .brand-sub { color: #83efbd; letter-spacing: .19em; }
+    .hero-title { font-size: clamp(2.25rem, 4.4vw, 3.8rem); }
+    .hero-tagline, .section-kicker, .dashboard-card-kicker { color: #83efbd; }
+    h1, h2, h3 { color: #f2faf6; }
+    h2 { margin-top: .25rem; }
+    [data-testid="stMetric"] {
+      background: linear-gradient(145deg, #15262a, #0e1a1e);
+      border: 1px solid rgba(131, 176, 157, .24);
+      border-radius: 15px; padding: 15px 17px;
+      box-shadow: 0 12px 28px rgba(0,0,0,.15);
+    }
+    [data-testid="stMetricLabel"] { color: #a5b9b0; font-size: .78rem; }
+    [data-testid="stMetricValue"] { color: #d8fbe8; font-weight: 780; }
+    .market-card, .dashboard-card, .stock-identity {
+      background: linear-gradient(145deg, rgba(20,39,40,.98), rgba(12,24,28,.98));
+      border: 1px solid var(--ss-border); border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.13);
+    }
+    .workspace-ribbon {
+      border-radius: 14px; border-color: rgba(131,239,189,.23);
+      background: linear-gradient(100deg, rgba(22,53,43,.94), rgba(13,29,33,.94));
+    }
+    [data-testid="stPlotlyChart"] {
+      border-radius: 16px; border: 1px solid rgba(131,176,157,.24);
+      background: #0c171a; padding: 8px;
+    }
+    [data-testid="stExpander"] {
+      border: 1px solid var(--ss-border); border-radius: 14px;
+      background: rgba(16,29,32,.78);
+    }
+    [data-baseweb="input"] > div, [data-baseweb="select"] > div,
+    [data-baseweb="textarea"] > div {
+      background: #101e22; border: 1px solid rgba(131,176,157,.28);
+      border-radius: 11px;
+    }
+    .stButton button, .stDownloadButton button {
+      border-radius: 11px; min-height: 2.65rem;
+      border: 1px solid rgba(131,176,157,.28);
+      background: #14252a; font-weight: 720;
+    }
+    .stButton button[kind="primary"] {
+      color: #07150f; border: 0;
+      background: linear-gradient(120deg, #bdf8d7, #72e5b0 62%, #50c991);
+      box-shadow: 0 7px 22px rgba(80,201,145,.15);
+    }
+    .stButton button:focus-visible, [data-baseweb="input"] > div:focus-within,
+    [data-baseweb="select"] > div:focus-within {
+      outline: 2px solid rgba(131,239,189,.75);
+      outline-offset: 2px;
+    }
+    div[data-testid="stTabs"] button { font-weight: 700; }
+    div[data-testid="stTabs"] button[aria-selected="true"] {
+      color: #baf8d6; border-bottom: 2px solid #83efbd;
+    }
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+      border: 1px solid var(--ss-border); border-radius: 13px;
+    }
+    [data-testid="stAlert"] { border-radius: 13px; }
+    .stock-search-note { color: #a5b9b0; }
+    @media (max-width: 768px) {
+      .block-container { padding: .8rem .8rem 2rem !important; }
+      .hero-title { font-size: 2.15rem !important; }
+      [data-testid="stMetric"] { padding: 12px !important; }
+      [data-testid="stSidebar"] [role="radiogroup"] label { padding: .56rem .65rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
     </style>
     """,
     unsafe_allow_html=True,
