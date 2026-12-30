@@ -1,6 +1,7 @@
 """Streamlit News Desk for Shubh Stocks."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from html import escape
 
 import streamlit as st
@@ -77,7 +78,7 @@ def render_news_desk(market: str, symbol: str = "") -> None:
         st.caption("A quiet feed does not mean there is no news; provider coverage may be incomplete.")
         return
 
-    filter_col, event_col = st.columns(2)
+    filter_col, event_col, time_col = st.columns(3)
     with filter_col:
         sentiment_choice = st.selectbox(
             "Headline tag",
@@ -87,6 +88,12 @@ def render_news_desk(market: str, symbol: str = "") -> None:
     event_options = ["All"] + sorted({article.get("event", "General market") for article in articles})
     with event_col:
         event_choice = st.selectbox("Event category", event_options, key="news_event_filter")
+    with time_col:
+        recency_choice = st.selectbox(
+            "Published",
+            ["Any date", "Last 24 hours", "Last 7 days"],
+            key="news_recency_filter",
+        )
     text_query = st.text_input(
         "Find in headlines or publishers",
         placeholder="Search a word, company or publisher",
@@ -99,6 +106,17 @@ def render_news_desk(market: str, symbol: str = "") -> None:
             continue
         if event_choice != "All" and article.get("event", "General market") != event_choice:
             continue
+        if recency_choice != "Any date":
+            try:
+                published = datetime.fromisoformat(str(article.get("published_utc", "")).replace("Z", "+00:00"))
+                if published.tzinfo is None:
+                    published = published.replace(tzinfo=timezone.utc)
+                age_limit = timedelta(hours=24) if recency_choice == "Last 24 hours" else timedelta(days=7)
+                age = datetime.now(timezone.utc) - published.astimezone(timezone.utc)
+                if age < timedelta(0) or age > age_limit:
+                    continue
+            except (TypeError, ValueError, OverflowError):
+                continue
         searchable = f'{article.get("title", "")} {article.get("source", "")}'.lower()
         if text_query and text_query not in searchable:
             continue
