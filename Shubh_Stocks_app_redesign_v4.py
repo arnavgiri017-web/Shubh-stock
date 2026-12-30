@@ -378,6 +378,42 @@ st.markdown(
       [data-testid="stMetric"]:hover, .stButton button:hover { transform: none; }
     }
 
+    /* Home dashboard layout: visual hierarchy from the approved Shubh Stocks concept. */
+    .home-welcome {
+      padding: 1.05rem 1.2rem 1.15rem;
+      margin: .1rem 0 1rem;
+      border: 1px solid rgba(117,184,151,.25);
+      border-radius: 17px;
+      background:
+        radial-gradient(ellipse at 86% 10%, rgba(74,205,148,.16), transparent 38%),
+        linear-gradient(115deg, rgba(17,39,34,.9), rgba(10,22,24,.82));
+      box-shadow: 0 14px 34px rgba(0,0,0,.14);
+    }
+    .home-eyebrow {
+      color: #83efbd; font-size: .66rem; font-weight: 850;
+      letter-spacing: .2em; margin-bottom: .55rem;
+    }
+    .home-heading {
+      color: #f0faf5; font-size: clamp(1.65rem,3vw,2.65rem);
+      line-height: 1.08; letter-spacing: -.05em; font-weight: 900;
+    }
+    .home-heading span { color: #70e6ad; }
+    .home-copy { color: #a9bdb3; font-size: .9rem; margin-top: .55rem; max-width: 720px; }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+      padding: .58rem .68rem; margin: .08rem 0;
+      border-radius: 11px; border: 1px solid transparent;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+      background: linear-gradient(100deg,rgba(85,215,158,.2),rgba(85,215,158,.055));
+      border-color: rgba(131,239,189,.34);
+      box-shadow: inset 3px 0 0 #83efbd;
+    }
+    @media (max-width: 768px) {
+      .home-welcome { padding: .95rem; }
+      .home-heading { font-size: 1.7rem; }
+      .home-copy { font-size: .82rem; }
+    }
+
 
     /* Shubh Stocks premium workspace refresh */
     :root {
@@ -506,12 +542,16 @@ if pending_search:
     st.session_state["stock_search_selected"] = True
 # Give every fresh deployment a clear search-first landing page once.
 if not st.session_state.get("workspace_v4_defaulted", False):
-    st.session_state.workspace = "Stock Search"
+    st.session_state.workspace = "Home"
     st.session_state.workspace_v4_defaulted = True
 elif "workspace" not in st.session_state:
-    st.session_state.workspace = "Stock Search"
-elif st.session_state.workspace not in {"Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"}:
-    st.session_state.workspace = "Stock Search"
+    st.session_state.workspace = "Home"
+elif st.session_state.workspace not in {
+    "Home", "Stock Search", "Chart Playground", "AI Technical Analyst",
+    "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst",
+    "Paper Trading", "Data & Setup", "More tools"
+}:
+    st.session_state.workspace = "Home"
 
 
 def money(value, currency):
@@ -598,20 +638,16 @@ with st.sidebar:
 
     page = st.radio(
         "Workspace",
-        ["Home", "Stock Search", "Stock Analysis", "Paper Trading", "More tools"],
+        [
+            "Home", "Stock Search", "Chart Playground", "AI Technical Analyst",
+            "Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst",
+            "Paper Trading", "Data & Setup",
+        ],
         key="workspace",
         label_visibility="collapsed",
     )
-    if page == "More tools":
-        page = st.selectbox(
-            "More tools",
-            ["Risk Studio", "Tomorrow's Market Prep", "Today's Market Analyst", "Data & Setup"],
-            key="advanced_workspace",
-        )
-    elif page == "Home":
-        page = "Chart Playground"
-    elif page == "Stock Analysis":
-        page = "AI Technical Analyst"
+    if page == "Home":
+        page = "Home Dashboard"
 
     st.markdown("---")
     st.markdown('<p class="section-kicker">Find a stock</p>', unsafe_allow_html=True)
@@ -1257,7 +1293,16 @@ def render_home_summary():
                   on_click=lambda: st.session_state.update({"workspace": "Paper Trading"}))
 
 
-if page == "Stock Search":
+if page == "Home Dashboard":
+    st.markdown(
+        '<div class="home-welcome"><div class="home-eyebrow">YOUR MARKET WORKSPACE</div>'
+        '<div class="home-heading">Analyze <span>smarter.</span> Learn with confidence.</div>'
+        '<div class="home-copy">Explore market data, understand technical signals and practise with virtual funds.</div></div>',
+        unsafe_allow_html=True,
+    )
+    render_chart_playground(df)
+    render_home_summary()
+elif page == "Stock Search":
     render_stock_search()
 elif page == "Chart Playground":
     render_chart_playground(df)
